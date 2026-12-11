@@ -1,0 +1,4443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Grand Pit of Scardenzar — Medieval Fantasy Hex Arena</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #12100e;
+      background-image: radial-gradient(circle at 50% 35%, #231d18 0%, #0e0c0a 100%);
+      color: #e7dfd3;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .font-medieval {
+      font-family: 'Cinzel', serif;
+    }
+    .arena-frame {
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(180, 142, 92, 0.35);
+    }
+    #arenaCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-medieval {
+      background: linear-gradient(180deg, #2e261f 0%, #1e1813 100%);
+      border: 1px solid #695338;
+      color: #eadbc8;
+      transition: all 0.15s ease;
+    }
+    .btn-medieval:hover:not(:disabled) {
+      border-color: #c69c5d;
+      background: linear-gradient(180deg, #3b3027 0%, #261f18 100%);
+      color: #fff5e6;
+    }
+    .btn-medieval.active {
+      background: linear-gradient(180deg, #6b4c28 0%, #442f16 100%);
+      border-color: #f3c474;
+      color: #fff8eb;
+      box-shadow: 0 0 14px rgba(243, 196, 116, 0.32);
+    }
+    .btn-medieval:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .combat-log-locked {
+      height: 13.5rem;
+      min-height: 13.5rem;
+      max-height: 13.5rem;
+      line-height: 1.125rem;
+      overflow-y: scroll;
+      scrollbar-gutter: stable;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(20, 16, 12, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #5c4730;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2.5 sm:p-4 select-none">
+
+  <!-- Top Header & Controls -->
+  <div class="w-full max-w-[1280px] flex flex-wrap items-center justify-between gap-2.5 mb-2.5 px-1">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-amber-950/90 border border-amber-500/60 flex items-center justify-center text-amber-400 shadow-inner shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"></polyline>
+          <line x1="13" y1="19" x2="19" y2="13"></line>
+          <line x1="16" y1="16" x2="20" y2="20"></line>
+          <line x1="19" y1="21" x2="21" y2="19"></line>
+          <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"></polyline>
+          <line x1="5" y1="14" x2="9" y2="18"></line>
+          <line x1="7" y1="17" x2="4" y2="20"></line>
+          <line x1="3" y1="19" x2="5" y2="21"></line>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="font-medieval text-base sm:text-xl font-bold tracking-wider text-amber-200 leading-tight">
+            THE GRAND PIT OF SCARDENZAR
+          </h1>
+          <span id="roundBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-900/60 border border-amber-500/40 text-amber-200">
+            ROUND 1
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-stone-400">
+          17×8 Hex Arena • Level-Scaled Denizens • Gold Shillings Economy
+        </p>
+      </div>
+    </div>
+
+    <!-- Top Right Utility Controls -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <a href="https://buymeacoffee.com/Scarz" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-gradient-to-b from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-stone-950 border border-yellow-200 shadow-sm flex items-center gap-1 transition">
+        <span>☕ DONATE</span>
+      </a>
+
+      <button id="btnStable" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-semibold text-emerald-300 flex items-center gap-1">
+        <span>🛡️ Stable (<span id="stableLoginLabel">Guest</span>)</span>
+      </button>
+
+      <button id="btnHallOfFame" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-semibold text-yellow-300 flex items-center gap-1">
+        <span>🏆 Hall of Fame</span>
+      </button>
+
+      <button id="btnRules" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-semibold text-amber-300 flex items-center gap-1">
+        <span>📜 Rules</span>
+      </button>
+
+      <button id="btnAiToggle" class="btn-medieval active px-2.5 py-1.5 rounded-md text-xs font-medium">
+        East: <span id="aiModeLabel" class="text-sky-300 font-semibold">AI Denizens</span>
+      </button>
+
+      <button id="btnGridOpacity" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-medium">
+        Grid: <span id="gridOpacityLabel" class="text-amber-300 font-semibold">Medium</span>
+      </button>
+
+      <button id="btnCoords" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-medium">
+        Coords: <span id="coordsLabel" class="text-stone-400 font-semibold">OFF</span>
+      </button>
+
+      <button id="btnReset" class="btn-medieval px-2.5 py-1.5 rounded-md text-xs font-medium text-rose-200">
+        New Battle
+      </button>
+    </div>
+  </div>
+
+  <!-- Main 1280x720 Arena Canvas Container -->
+  <div class="arena-frame relative rounded-lg bg-stone-950">
+    <canvas id="arenaCanvas" width="1280" height="720"></canvas>
+
+    <!-- Victory Banner Overlay -->
+    <div id="victoryOverlay" class="hidden absolute inset-0 z-20 rounded-lg bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div class="w-full max-w-md rounded-xl bg-[#1c1612]/95 border-2 border-amber-500/80 p-5 shadow-2xl text-center">
+        <div class="text-2xl mb-1">🏆</div>
+        <h2 id="victoryTitle" class="font-medieval text-xl sm:text-2xl font-extrabold text-amber-300 tracking-wide">
+          VICTORY IN SCARDENZAR!
+        </h2>
+        <p id="victorySubtitle" class="text-xs text-stone-400 mt-0.5">Match Summary &amp; Global Record</p>
+
+        <div class="grid grid-cols-3 gap-2 my-3 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5 text-center">
+          <div>
+            <div class="text-[10px] uppercase text-stone-400">Rounds</div>
+            <div id="vicRounds" class="text-sm font-bold text-amber-200">1</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-stone-400">Survivors</div>
+            <div id="vicSurvivors" class="text-sm font-bold text-emerald-300">4</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-stone-400">Total DMG</div>
+            <div id="vicTotalDmg" class="text-sm font-bold text-rose-300">0</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-2.5 bg-stone-900/70 border border-amber-700/30 rounded-lg px-3 py-2 mb-3">
+          <canvas id="vicMvpCanvas" width="64" height="64" class="w-9 h-9 rounded-full border border-amber-400/60 shrink-0"></canvas>
+          <div class="text-left min-w-0">
+            <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Match MVP</div>
+            <div id="vicMvpName" class="text-xs font-semibold text-stone-100 truncate">—</div>
+          </div>
+        </div>
+
+        <div class="text-left mb-3">
+          <label for="championNameInput" class="block text-[11px] font-semibold text-amber-200 mb-1">
+            Champion Name (for Shared Hall of Fame)
+          </label>
+          <div class="flex gap-2">
+            <input id="championNameInput" type="text" maxlength="28" placeholder="Anonymous Gladiator"
+              class="flex-1 px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-700 text-xs text-amber-100 placeholder-stone-500 focus:outline-none focus:border-amber-400" />
+            <button id="btnRecordVictory" class="px-3 py-1.5 rounded-lg font-medieval text-xs font-bold bg-gradient-to-b from-emerald-700 to-emerald-900 hover:from-emerald-600 hover:to-emerald-800 text-emerald-50 border border-emerald-400/60 shadow transition shrink-0">
+              Record Victory
+            </button>
+          </div>
+          <p id="recordStatusMsg" class="text-[11px] text-stone-400 mt-1.5 text-center"></p>
+        </div>
+
+        <div class="flex items-center justify-center gap-2 pt-2 border-t border-stone-800">
+          <button id="btnDismissVictory" class="btn-medieval px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300">
+            View Board
+          </button>
+          <button id="btnPlayAgain" class="px-4 py-1.5 rounded-lg font-medieval text-xs font-bold bg-gradient-to-b from-amber-700 to-amber-900 hover:from-amber-600 hover:to-amber-800 text-amber-50 border border-amber-400/60 shadow transition">
+            Next Battle
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Action Bar, Tap/Hover Stat Inspector & Locked 12-Line Combat Log -->
+  <div class="w-full max-w-[1280px] grid grid-cols-1 lg:grid-cols-12 gap-2.5 mt-2.5 items-start">
+
+    <!-- Left 5 Cols: Unit Stat Inspector Card -->
+    <div id="inspectorCard" class="lg:col-span-5 rounded-lg bg-[#1b1612]/95 border border-amber-700/40 p-3 flex flex-col justify-between shadow-lg">
+      <div class="flex items-center justify-between gap-3 border-b border-stone-800 pb-2.5">
+        <div class="flex items-center gap-3.5 min-w-0 w-full">
+          <div class="relative shrink-0 w-28 h-32 sm:w-32 sm:h-36 rounded-xl bg-stone-950 border-2 border-amber-500/70 shadow-xl overflow-hidden">
+            <canvas id="inspectorPortraitCanvas" width="180" height="210" class="w-full h-full block"></canvas>
+            <img id="inspectorPortraitGif" alt="Fighter Portrait" class="hidden absolute inset-0 w-full h-full object-cover object-center pointer-events-none" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span id="inspTeamBadge" class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-rose-950 text-rose-300 border border-rose-500/40">WEST</span>
+              <h2 id="inspName" class="font-medieval text-sm sm:text-base font-bold text-amber-100 truncate">Select or Tap a Fighter</h2>
+            </div>
+            <p id="inspSubtitle" class="text-xs text-stone-400 mt-0.5 truncate">Tap any token to inspect stats, ZOC, and signature trait</p>
+            <div id="inspHpText" class="text-xs font-bold text-emerald-400 mt-1.5">HP: -- / --</div>
+            <div id="inspStatusTags" class="flex flex-wrap gap-1 mt-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8 Primary & Tactical Stats Grid -->
+      <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 my-2 text-center">
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">ATK</div>
+          <div id="statAtk" class="text-xs font-bold text-amber-200">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">DEF</div>
+          <div id="statDef" class="text-xs font-bold text-stone-200">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">RES</div>
+          <div id="statRes" class="text-xs font-bold text-sky-300">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">SPD</div>
+          <div id="statSpd" class="text-xs font-bold text-amber-300">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">MOV</div>
+          <div id="statMov" class="text-xs font-bold text-emerald-300">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">RNG</div>
+          <div id="statRng" class="text-xs font-bold text-rose-300">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">CRIT</div>
+          <div id="statCrit" class="text-xs font-bold text-yellow-300">--</div>
+        </div>
+        <div class="bg-stone-900/90 border border-stone-800 rounded px-1.5 py-1">
+          <div class="text-[10px] text-stone-400">ZOC</div>
+          <div id="statZoc" class="text-xs font-bold text-purple-300">--</div>
+        </div>
+      </div>
+
+      <div id="inspTraitBox" class="text-xs text-stone-300 bg-stone-950/70 border border-stone-800/90 rounded px-2.5 py-1.5 leading-relaxed">
+        <span class="text-amber-300 font-semibold">Signature:</span> —
+      </div>
+    </div>
+
+    <!-- Middle 4 Cols: Active Combatant Action Bar -->
+    <div class="lg:col-span-4 rounded-lg bg-[#1b1612]/95 border border-amber-700/40 p-3 flex flex-col justify-between shadow-lg">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-amber-400/90">Active Turn Actions</span>
+          <span id="turnPhaseStatus" class="text-[11px] text-stone-300 font-medium">Move: Ready • Action: Ready</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnBasicAttack" class="btn-medieval active p-2.5 rounded-lg text-left flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-bold text-amber-100">⚔️ Basic Attack</span>
+              <span id="basicDmgTypeBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-stone-800 text-stone-300">PHYS</span>
+            </div>
+            <span id="basicAttackDesc" class="text-[11px] text-stone-400 mt-1">Standard strike within RNG</span>
+          </button>
+
+          <button id="btnSignatureAbility" class="btn-medieval p-2.5 rounded-lg text-left flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full">
+              <span id="abilityBtnName" class="text-xs font-bold text-amber-200">✨ Signature</span>
+              <span id="abilityCdBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-600/40">READY</span>
+            </div>
+            <span id="abilityBtnDesc" class="text-[11px] text-stone-400 mt-1">Class special maneuver</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 mt-2.5 pt-2 border-t border-stone-800">
+        <button id="btnEndTurn" class="flex-1 py-2 px-3 rounded-lg font-medieval text-xs sm:text-sm font-bold tracking-wide bg-gradient-to-b from-amber-700 to-amber-900 hover:from-amber-600 hover:to-amber-800 text-amber-50 border border-amber-400/60 shadow transition">
+          End Turn / Next Unit (Space)
+        </button>
+      </div>
+    </div>
+
+    <!-- Right 3 Cols: Locked 12-Line Live Arena Combat Log -->
+    <div class="lg:col-span-3 rounded-lg bg-[#1b1612]/95 border border-amber-700/40 p-3 flex flex-col shadow-lg">
+      <div class="flex items-center justify-between border-b border-stone-800 pb-1.5 mb-1.5">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-amber-400/90">Scardenzar Combat Log</span>
+        <span id="aliveCountBadge" class="text-[11px] text-stone-400">4v4</span>
+      </div>
+      <div id="combatLog" class="combat-log-locked space-y-1 text-xs text-stone-300 pr-1 font-normal">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Gladiator Stable & Account Modal -->
+  <div id="stableModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl bg-[#1c1713] border border-emerald-500/60 p-5 shadow-2xl text-stone-200">
+      <div class="flex items-center justify-between border-b border-stone-700 pb-3 mb-4">
+        <div>
+          <h2 class="font-medieval text-lg sm:text-xl font-bold text-emerald-300">🛡️ GLADIATOR STABLE &amp; TREASURY</h2>
+          <p id="stableCloudStatus" class="text-[11px] text-stone-400 mt-0.5">Cloud Sync: Enter email to sync across devices</p>
+        </div>
+        <button id="btnCloseStable" class="btn-medieval px-3 py-1.5 rounded-lg text-xs font-bold text-amber-200">✕ Close</button>
+      </div>
+
+      <!-- Account Login & Gold Purse Bar -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mb-3 bg-stone-900/90 border border-stone-800 rounded-lg p-3 items-center">
+        <div class="sm:col-span-6 flex gap-2">
+          <input id="playerEmailInput" type="email" placeholder="Enter your email to load/save stable..." class="flex-1 px-3 py-1.5 rounded-md bg-stone-950 border border-stone-700 text-xs text-amber-100 focus:outline-none focus:border-emerald-400" />
+          <button id="btnLoadStable" class="btn-medieval px-3 py-1.5 rounded-md text-xs font-bold text-emerald-300 shrink-0">
+            Load / Save
+          </button>
+        </div>
+        <div class="sm:col-span-6 flex flex-wrap items-center justify-between sm:justify-end gap-3 text-xs">
+          <span class="text-stone-400">Account: <strong id="activeAccountDisplay" class="text-amber-200">Guest</strong></span>
+          <span id="stableGoldDisplay" class="px-2.5 py-1 rounded-md bg-amber-950/90 border border-amber-500/50 font-bold text-yellow-300">🪙 0 Gold Shillings</span>
+          <span class="text-stone-400">Squad: <strong id="selectedSquadCount" class="text-emerald-300">4 / 4</strong></span>
+        </div>
+      </div>
+
+      <!-- Gold Shillings Economy Banner -->
+      <div class="mb-3 rounded-lg bg-amber-950/30 border border-amber-500/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="text-amber-200/90">
+          <span class="font-bold text-yellow-300">🪙 Gold Shillings Economy:</span> Signed-in players earn <strong>+25 to +45 Gold Shillings</strong> per victory! Spend Shillings below to <strong>Resurrect</strong> fallen gladiators or <strong>Train</strong> permanent stat upgrades.
+        </div>
+        <div id="goldGuestNotice" class="text-[11px] text-rose-300 font-semibold">
+          Sign in with your email above to earn &amp; spend Gold Shillings!
+        </div>
+      </div>
+
+      <!-- Recruit New Fighter Form -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4 bg-stone-900/90 border border-stone-800 rounded-lg p-3">
+        <input id="newCharNameInput" type="text" maxlength="22" placeholder="New Fighter Name..." class="sm:col-span-5 px-3 py-1.5 rounded-md bg-stone-950 border border-stone-700 text-xs text-amber-100 focus:outline-none focus:border-amber-400" />
+        <select id="newCharClassSelect" class="sm:col-span-4 px-3 py-1.5 rounded-md bg-stone-950 border border-stone-700 text-xs text-amber-100 focus:outline-none focus:border-amber-400">
+          <option value="vanguard">Vanguard Knight (Tank)</option>
+          <option value="halberdier">Halberdier (Reach)</option>
+          <option value="rogue">Shadow Rogue (Flanker)</option>
+          <option value="archer">Longbow Archer (Ranged)</option>
+          <option value="pyromancer">Pyromancer (Magic AoE)</option>
+        </select>
+        <button id="btnRecruitChar" class="sm:col-span-3 btn-medieval py-1.5 px-3 rounded-md text-xs font-bold text-emerald-300">
+          + Recruit Fighter
+        </button>
+      </div>
+
+      <!-- Saved Characters Roster List -->
+      <div id="stableRosterList" class="space-y-2 mb-4">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-stone-800">
+        <button id="btnDeploySquad" class="py-2 px-4 rounded-lg font-medieval text-xs font-bold tracking-wide bg-gradient-to-b from-amber-700 to-amber-900 hover:from-amber-600 hover:to-amber-800 text-amber-50 border border-amber-400/60 shadow">
+          ⚔️ Deploy Selected Squad to Pit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hall of Fame & Shared Global Leaderboard Modal -->
+  <div id="hallOfFameModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl bg-[#1c1713] border border-amber-500/60 p-5 shadow-2xl text-stone-200">
+      <div class="flex items-center justify-between border-b border-stone-700 pb-3 mb-4">
+        <div>
+          <h2 class="font-medieval text-lg sm:text-xl font-bold text-amber-300">🏆 SCARDENZAR SHARED HALL OF FAME</h2>
+          <p id="hofSubtitle" class="text-xs text-stone-400">Shared Global Arena Standings &amp; Recent Battles</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRefreshHof" class="btn-medieval px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300">↻ Refresh</button>
+          <button id="btnCloseHof" class="btn-medieval px-3 py-1.5 rounded-lg text-xs font-bold text-amber-200">✕ Close</button>
+        </div>
+      </div>
+
+      <!-- Global Win Rate Bar -->
+      <div class="bg-stone-900/90 border border-stone-800 rounded-lg p-3.5 mb-4">
+        <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+          <span class="text-rose-400">WEST (CRIMSON): <span id="hofWestWins">0</span> Wins (<span id="hofWestPct">50%</span>)</span>
+          <span class="text-stone-400">Total Battles: <span id="hofTotalBattles" class="text-amber-200">0</span></span>
+          <span class="text-sky-400">EAST (DENIZENS): <span id="hofEastWins">0</span> Wins (<span id="hofEastPct">50%</span>)</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-stone-950 overflow-hidden flex border border-stone-700">
+          <div id="hofWestBar" class="bg-gradient-to-r from-rose-700 to-rose-500 h-full transition-all duration-500" style="width: 50%"></div>
+          <div id="hofEastBar" class="bg-gradient-to-r from-sky-500 to-blue-700 h-full transition-all duration-500" style="width: 50%"></div>
+        </div>
+      </div>
+
+      <!-- Top Champions Podium -->
+      <div class="bg-stone-900/90 border border-stone-800 rounded-lg p-3 mb-4">
+        <h3 class="font-medieval text-xs font-bold text-amber-300 uppercase tracking-wider mb-2">👑 Top Arena Champions</h3>
+        <div id="hofChampionsList" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div class="text-stone-400">Loading champions...</div>
+        </div>
+      </div>
+
+      <!-- Recent Battles Table -->
+      <div class="overflow-x-auto rounded-lg border border-stone-800">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-stone-900 text-amber-300/90 border-b border-stone-800 uppercase text-[11px]">
+              <th class="py-2 px-3">Champion</th>
+              <th class="py-2 px-3">Winner</th>
+              <th class="py-2 px-3">Rounds</th>
+              <th class="py-2 px-3">Total DMG</th>
+              <th class="py-2 px-3">Match MVP</th>
+            </tr>
+          </thead>
+          <tbody id="hofBattlesBody" class="divide-y divide-stone-800/80 bg-stone-950/60">
+            <tr>
+              <td colspan="5" class="py-4 px-3 text-center text-stone-400">Loading shared arena records...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules & Class Reference Modal -->
+  <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl bg-[#1c1713] border border-amber-600/60 p-5 shadow-2xl text-stone-200">
+      <div class="flex items-center justify-between border-b border-stone-700 pb-3 mb-4">
+        <div>
+          <h2 class="font-medieval text-lg sm:text-xl font-bold text-amber-300">THE GRAND PIT OF SCARDENZAR — RULESET</h2>
+          <p class="text-xs text-stone-400">Core Combat Formulas, Terrain Interactions, Gold Shillings &amp; Denizens</p>
+        </div>
+        <button id="btnCloseRules" class="btn-medieval px-3 py-1.5 rounded-lg text-xs font-bold text-amber-200">✕ Close</button>
+      </div>
+
+      <div class="space-y-4 text-xs sm:text-sm leading-relaxed">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-stone-900/80 border border-stone-800 rounded-lg p-3">
+            <h3 class="font-medieval font-bold text-amber-200 mb-1">⚔️ Damage &amp; Critical Hits</h3>
+            <ul class="space-y-1 text-stone-300 text-xs">
+              <li>• <strong>Physical Attack:</strong> <code>max(1, round((ATK × Mult − DEF) × Crit))</code></li>
+              <li>• <strong>Magical Attack:</strong> <code>max(1, round((ATK × Mult × (1 − RES)) × Crit))</code></li>
+              <li>• <strong>Critical Hit:</strong> Rolls against unit <code>CRIT%</code> for <strong>1.5×</strong> damage.</li>
+              <li>• <strong>Turn Order:</strong> Units act in descending <code>SPD</code> order each round.</li>
+            </ul>
+          </div>
+
+          <div class="bg-stone-900/80 border border-stone-800 rounded-lg p-3">
+            <h3 class="font-medieval font-bold text-amber-200 mb-1">🏛️ Terrain, ZOC &amp; Gold Shillings</h3>
+            <ul class="space-y-1 text-stone-300 text-xs">
+              <li>• <strong>Zone of Control (ZOC):</strong> Frontline tanks lock adjacent hexes; enemies entering must stop immediately.</li>
+              <li>• <strong>Stone Pillars (P) &amp; Braziers (H):</strong> Pillars block LoS (+8 slam DMG). Ending a turn next to a Brazier deals <strong>10 Burn DMG</strong>.</li>
+              <li>• <strong>🪙 Gold Shillings:</strong> Sign in with your email in <strong>🛡️ Stable</strong> to earn +25 to +45 Shillings per win to resurrect fallen fighters or upgrade stats!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+- THE GRAND PIT OF SCARDENZAR — HEX ARENA COMBAT PROTOTYPE
+- Resolution: 1280 x 720 (16:9)
+- Grid: 17 Columns x 8 Rows, Flat-Topped Hexagons (R = 42px)
+ */
+(function () {
+  const canvas = document.getElementById('arenaCanvas');
+  const ctx = canvas ? canvas.getContext('2d') : null;
+  if (!canvas || !ctx) return;
+
+  // --- 1. GLOBAL BACKEND & CLOUD CONFIGURATION ---
+  const SCARDENZAR_API_URL = 'https://script.google.com/macros/s/AKfycbw5cr5dzfxxa8_C8JOgmvNr5Jlg9W6HOI5Ng3WyzqkdG1VgX19q1Mxh5dEgQ9yK-EaS/exec';
+  const FALLBACK_HOF_BLOB_KEY = 'scardenzar_jsonblob_hof_url_v1';
+  const FALLBACK_STABLES_BLOB_KEY = 'scardenzar_jsonblob_stables_url_v1';
+  const LOCAL_HISTORY_KEY = 'scardenzar_battle_history_v1';
+  const LOCAL_CHAMPION_KEY = 'scardenzar_champion_name_v1';
+  const LOCAL_STABLE_KEY = 'scardenzar_player_stables_v2';
+  const LOCAL_EMAIL_KEY = 'scardenzar_player_email_v1';
+
+  // Raw GitHub Asset URLs for every playable Gladiator & Pit Denizen
+  const GITHUB_ASSET_URLS = {
+    vanguard:   'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Knight.gif',
+    halberdier: 'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Halberdier.gif',
+    rogue:      'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/ShadowRogue.gif',
+    archer:     'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Archer.gif',
+    pyromancer: 'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Pyromancer.gif',
+    direwolf:   'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Direwolf.gif',
+    hellhound:  'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/HellHound.gif',
+    hillgiant:  'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/HillGiant.gif',
+    skeleton:   'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/3533ae4854637097c8c13dd6ade05fdea0f781ad/Skeleton.gif',
+    goblin:     'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/f20090c7d4a857092c0b624882dfc0216c5aa17c/Goblin.gif',
+    orc:        'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/f20090c7d4a857092c0b624882dfc0216c5aa17c/Orc.gif',
+    lizardman:  'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/f20090c7d4a857092c0b624882dfc0216c5aa17c/LizardMan.gif',
+    bandit:     'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/daeb9d197360d5439576371033df954c6fa4caec/Bandit.gif',
+    cultist:    'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/daeb9d197360d5439576371033df954c6fa4caec/Cultist.gif',
+    ogre:       'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/daeb9d197360d5439576371033df954c6fa4caec/Ogre.gif',
+    kobold:     'https://raw.githubusercontent.com/fscarz-stack/scardenzar-assets/daeb9d197360d5439576371033df954c6fa4caec/kobold.gif'
+  };
+
+  const failedGifUrls = new Set();
+
+  async function getOrCreateFallbackBlobUrl(storageKey, initialPayload) {
+    let url = '';
+    try {
+      url = localStorage.getItem(storageKey) || '';
+    } catch (e) {}
+    if (url && url.startsWith('https://jsonblob.com/api/jsonBlob/')) return url;
+
+    const createRes = await fetch('https://jsonblob.com/api/jsonBlob', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(initialPayload)
+    });
+    if (createRes.ok) {
+      const loc = createRes.headers.get('Location') || createRes.headers.get('x-jsonblob');
+      if (loc) {
+        const fullUrl = loc.startsWith('http') ? loc : `https://jsonblob.com/api/jsonBlob/${loc}`;
+        try { localStorage.setItem(storageKey, fullUrl); } catch (e) {}
+        return fullUrl;
+      }
+    }
+    return '';
+  }
+
+  // --- 2. GRID & ARENA CONSTANTS ---
+  const WIDTH = 1280;
+  const HEIGHT = 720;
+
+  const COLS = 17;
+  const ROWS = 8;
+  const HEX_R = 42;
+  const HEX_H = Math.sqrt(3) * HEX_R;
+  const HORIZ_STEP = HEX_R * 1.5;
+  const VERT_STEP = HEX_H;
+
+  const GRID_ORIGIN_X = 136;
+  const GRID_ORIGIN_Y = 88;
+
+  // --- 3. UI & GAME STATE ---
+  let currentPlayerEmail = '';
+  let playerStableRoster = [];
+  let playerGoldShillings = 0;
+
+  const WEST_NAME_POOLS = {
+    vanguard: [
+      'Sir Vance', 'Dame Aurelia', 'Ser Gareth', 'Aldric Ironwall',
+      'Thane Torvald', 'Cassian Shieldborn', 'Rowena Steelheart', 'Marek Stonehelm'
+    ],
+    halberdier: [
+      'Bram Ironpike', 'Kaelen Halberd', 'Talia Longreach', 'Dorian Pikewarden',
+      'Freya Cleaver', 'Oswin Polearm', 'Soren Ridgeback', 'Vespera Glaive'
+    ],
+    rogue: [
+      'Vex Nightwhisper', 'Nyx Shadowstep', 'Corvus Dirk', 'Sera Veilblade',
+      'Riven Quickstrike', 'Kestrel Dusk', 'Luka Silentfoot', 'Zara Ashcloak'
+    ],
+    archer: [
+      'Lyra Swiftbow', 'Fenris Yewstring', 'Sylas Hawk-Eye', 'Elowen Farshot',
+      'Caelum Fletcher', 'Mira Windrunner', 'Garrick Longsight', 'Brynna Quiver'
+    ],
+    pyromancer: [
+      'Ignis Vael', 'Pyra Embervein', 'Solarius Ash', 'Cinderwick',
+      'Malachi Flamecaller', 'Seraphina Spark', 'Balthazar Scorch', 'Vesper Blaze'
+    ]
+  };
+
+  function createRandomWestStable() {
+    const allClasses = ['vanguard', 'halberdier', 'rogue', 'archer', 'pyromancer'];
+    const shuffledClasses = [...allClasses].sort(() => Math.random() - 0.5).slice(0, 4);
+    const usedNames = new Set();
+
+    return shuffledClasses.map((archKey, idx) => {
+      const pool = WEST_NAME_POOLS[archKey] || WEST_NAME_POOLS.vanguard;
+      const available = pool.filter(n => !usedNames.has(n));
+      const pickedName = available.length > 0
+        ? available[Math.floor(Math.random() * available.length)]
+        : `${pool[0]} ${idx + 1}`;
+      usedNames.add(pickedName);
+
+      return normalizeRosterMember({
+        uid: `w_${archKey}_${Date.now()}_${idx}_${Math.floor(Math.random() * 1000)}`,
+        name: pickedName,
+        archKey,
+        xp: 0,
+        wins: 0,
+        losses: 0,
+        dead: false,
+        bonusHp: 0,
+        bonusAtk: 0,
+        bonusDef: 0,
+        bonusSpd: 0,
+        bonusCrit: 0,
+        activeInSquad: true
+      });
+    });
+  }
+
+  const opacityModes = [
+    { label: 'Subtle', strokeAlpha: 0.24, innerAlpha: 0.04 },
+    { label: 'Medium', strokeAlpha: 0.44, innerAlpha: 0.08 },
+    { label: 'Bold',   strokeAlpha: 0.74, innerAlpha: 0.14 }
+  ];
+  let opacityModeIndex = 1;
+  let showCoords = false;
+  let eastAiEnabled = true;
+  let aiTurnTimer = null;
+
+  let roundNumber = 1;
+  let turnOrder = [];
+  let activeTurnIndex = 0;
+  let activeUnitId = null;
+  let inspectedUnitId = null;
+  let hoveredHex = null;
+
+  let currentMatchId = '';
+  let matchTotalDamage = 0;
+  let unitDamageDealt = {};
+  let unitKills = {};
+  let matchCompleted = false;
+  let matchRecordSubmitted = false;
+
+  let actionMode = 'basic';
+  let reachableHexKeys = new Set();
+  let targetableHexKeys = new Set();
+  let splashPreviewKeys = new Set();
+
+  let floatingTexts = [];
+  let hitFlashes = [];
+  let projectiles = [];
+
+  // --- 4. MAP BLUEPRINT (17 x 8) ---
+  const RAW_MAP = [
+    ['W','W','W','W','.','.','.','.','.','.','.','.','.','W','W','W','W'],
+    ['W','.','.','.','.','P','.','.','.','.','.','P','.','.','.','.','W'],
+    ['.','S1','.','.','.','.','.','.','.','.','.','.','.','.','.','S2','.'],
+    ['.','S1','.','.','.','.','.','.','H','.','.','.','.','.','.','S2','.'],
+    ['.','S1','.','.','.','.','.','.','H','.','.','.','.','.','.','S2','.'],
+    ['.','S1','.','.','.','.','.','.','.','.','.','.','.','.','.','S2','.'],
+    ['W','.','.','.','.','P','.','.','.','.','.','P','.','.','.','.','W'],
+    ['W','W','W','W','.','.','.','.','.','.','.','.','.','W','W','W','W']
+  ];
+
+  const hexMap = new Map();
+  const hexList = [];
+
+  function hexCenter(col, row) {
+    const x = GRID_ORIGIN_X + col * HORIZ_STEP;
+    const y = GRID_ORIGIN_Y + row * VERT_STEP + (col % 2 === 1 ? HEX_H / 2 : 0);
+    return { x, y };
+  }
+
+  function getHexVertices(cx, cy, radius = HEX_R) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const angle = (Math.PI / 180) * (60 * i);
+      pts.push({
+        x: cx + radius * Math.cos(angle),
+        y: cy + radius * Math.sin(angle)
+      });
+    }
+    return pts;
+  }
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const type = RAW_MAP[r][c];
+      const { x, y } = hexCenter(c, r);
+      const hex = {
+        col: c,
+        row: r,
+        key: `${c},${r}`,
+        type,
+        x,
+        y,
+        vertices: getHexVertices(x, y, HEX_R),
+        walkable: type === '.' || type === 'S1' || type === 'S2',
+        blocksLoS: type === 'W' || type === 'P'
+      };
+      hexMap.set(hex.key, hex);
+      hexList.push(hex);
+    }
+  }
+
+  // --- 5. ARCHETYPES & ARENA DENIZENS ---
+  const ARCHETYPES = {
+    vanguard: {
+      className: 'Vanguard Knight',
+      role: 'Frontline Tank',
+      maxHp: 130, atk: 18, def: 7, res: 0.10, mov: 2, rng: 1, spd: 8, crit: 0.10, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'ZOC: Locks adjacent enemies. Shield Bash (CD 2): 0.8× ATK + knocks target back 1 hex (+8 DMG into walls/pillars, +10 Burn if into brazier).',
+      ability: { id: 'shield_bash', name: 'Shield Bash', shortDesc: 'Knockback 1 hex + terrain slam', cooldown: 2, range: 1, damageMult: 0.8, damageType: 'physical' }
+    },
+    halberdier: {
+      className: 'Halberdier',
+      role: 'Reach Bruiser',
+      maxHp: 105, atk: 22, def: 4, res: 0.10, mov: 3, rng: 2, spd: 11, crit: 0.10, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'ZOC + Reach (RNG 2). Sweeping Strike (CD 2): Cleaves target hex and both adjacent flank hexes for 0.85× physical ATK.',
+      ability: { id: 'sweeping_strike', name: 'Sweeping Strike', shortDesc: 'Hits target + 2 flank hexes', cooldown: 2, range: 2, damageMult: 0.85, damageType: 'physical' }
+    },
+    rogue: {
+      className: 'Shadow Rogue',
+      role: 'Mobile Flanker',
+      maxHp: 85, atk: 20, def: 2, res: 0.15, mov: 4, rng: 1, spd: 15, crit: 0.25, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Backstab: +50% DMG when an ally is adjacent to target. Shadow Lunge (CD 2): 1.25× ATK melee strike.',
+      ability: { id: 'shadow_lunge', name: 'Shadow Lunge', shortDesc: '1.25× high-crit strike', cooldown: 2, range: 1, damageMult: 1.25, damageType: 'physical' }
+    },
+    archer: {
+      className: 'Longbow Archer',
+      role: 'Ranged Sniper',
+      maxHp: 80, atk: 19, def: 2, res: 0.15, mov: 3, rng: 4, spd: 12, crit: 0.20, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Deadeye (RNG 4). Pinning Shot (CD 2): Deals 0.9× ATK and reduces target MOV by 2 on their next turn.',
+      ability: { id: 'pinning_shot', name: 'Pinning Shot', shortDesc: '0.9× DMG + -2 MOV slow', cooldown: 2, range: 4, damageMult: 0.9, damageType: 'physical' }
+    },
+    pyromancer: {
+      className: 'Pyromancer',
+      role: 'Arcane Nuker',
+      maxHp: 75, atk: 24, def: 1, res: 0.30, mov: 2, rng: 3, spd: 9, crit: 0.15, zoc: false,
+      damageType: 'magical',
+      traitSummary: 'Magical attacks bypass DEF (mitigated by RES). Fireball (CD 3): 0.85× magical AoE blast hitting target hex + all 6 neighbors.',
+      ability: { id: 'fireball', name: 'Fireball', shortDesc: '7-hex magical AoE blast', cooldown: 3, range: 3, damageMult: 0.85, damageType: 'magical' }
+    },
+    direwolf: {
+      className: 'Pit Dire Wolf',
+      role: 'Pack Hunter',
+      maxHp: 78, atk: 18, def: 2, res: 0.10, mov: 4, rng: 1, spd: 14, crit: 0.20, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Pack Tactics: +50% DMG when an ally is adjacent to target. Feral Lunge (CD 2): 1.2× ATK bite.',
+      ability: { id: 'shadow_lunge', name: 'Feral Lunge', shortDesc: '1.2× pack-flank bite', cooldown: 2, range: 1, damageMult: 1.2, damageType: 'physical' }
+    },
+    hellhound: {
+      className: 'Infernal Hellhound',
+      role: 'Cinder Stalker',
+      maxHp: 86, atk: 20, def: 3, res: 0.25, mov: 4, rng: 1, spd: 13, crit: 0.20, zoc: false,
+      damageType: 'magical',
+      traitSummary: 'Pack Tactics (+50% flank DMG) + Hellfire Fang (CD 2): 1.15× magical bite.',
+      ability: { id: 'shadow_lunge', name: 'Hellfire Fang', shortDesc: '1.15× fiery pack bite', cooldown: 2, range: 1, damageMult: 1.15, damageType: 'magical' }
+    },
+    ogre: {
+      className: 'Bone Crusher Ogre',
+      role: 'Heavy Brute',
+      maxHp: 135, atk: 23, def: 5, res: 0.05, mov: 2, rng: 1, spd: 7, crit: 0.10, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'ZOC: Locks adjacent hexes. Club Slam (CD 2): 0.85× ATK + knocks target back 1 hex (+8 wall/pillar slam).',
+      ability: { id: 'shield_bash', name: 'Club Slam', shortDesc: 'Knockback 1 hex + slam', cooldown: 2, range: 1, damageMult: 0.85, damageType: 'physical' }
+    },
+    cultist: {
+      className: 'Crypt Cultist',
+      role: 'Hex Warlock',
+      maxHp: 76, atk: 22, def: 1, res: 0.25, mov: 2, rng: 3, spd: 10, crit: 0.15, zoc: false,
+      damageType: 'magical',
+      traitSummary: 'Magical hexes bypass DEF. Hexfire Nova (CD 3): 0.8× magical AoE blast hitting target hex + 6 neighbors.',
+      ability: { id: 'fireball', name: 'Hexfire Nova', shortDesc: '7-hex dark magic blast', cooldown: 3, range: 3, damageMult: 0.8, damageType: 'magical' }
+    },
+    kobold: {
+      className: 'Pit Kobold',
+      role: 'Slinger Skirmisher',
+      maxHp: 64, atk: 15, def: 1, res: 0.10, mov: 4, rng: 3, spd: 13, crit: 0.18, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Pack Tactics (+50% flank DMG). Caltrop Shot (CD 2): 0.85× ATK sling shot that slows target by -2 MOV.',
+      ability: { id: 'pinning_shot', name: 'Caltrop Shot', shortDesc: '0.85× DMG + -2 MOV slow', cooldown: 2, range: 3, damageMult: 0.85, damageType: 'physical' }
+    },
+    goblin: {
+      className: 'Cave Goblin',
+      role: 'Dirty Trickster',
+      maxHp: 70, atk: 17, def: 2, res: 0.10, mov: 4, rng: 1, spd: 14, crit: 0.22, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Pack Tactics (+50% flank DMG). Ankle Slash (CD 2): 1.15× ATK stab.',
+      ability: { id: 'shadow_lunge', name: 'Ankle Slash', shortDesc: '1.15× quick stab', cooldown: 2, range: 1, damageMult: 1.15, damageType: 'physical' }
+    },
+    skeleton: {
+      className: 'Rattling Skeleton',
+      role: 'Undead Phalanx',
+      maxHp: 88, atk: 17, def: 4, res: 0.20, mov: 2, rng: 1, spd: 8, crit: 0.10, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'ZOC: Locks adjacent hexes. Bone Bash (CD 2): 0.8× ATK + knocks target back 1 hex.',
+      ability: { id: 'shield_bash', name: 'Bone Bash', shortDesc: 'Knockback 1 hex', cooldown: 2, range: 1, damageMult: 0.8, damageType: 'physical' }
+    },
+    bandit: {
+      className: 'Pit Bandit',
+      role: 'Crossbowman',
+      maxHp: 82, atk: 18, def: 2, res: 0.10, mov: 3, rng: 3, spd: 11, crit: 0.18, zoc: false,
+      damageType: 'physical',
+      traitSummary: 'Hamstring Bolt (CD 2): 0.9× ATK crossbow bolt reducing target MOV by 2.',
+      ability: { id: 'pinning_shot', name: 'Hamstring Bolt', shortDesc: '0.9× DMG + -2 MOV', cooldown: 2, range: 3, damageMult: 0.9, damageType: 'physical' }
+    },
+    orc: {
+      className: 'Bloodfang Orc',
+      role: 'Cleaver Marauder',
+      maxHp: 110, atk: 21, def: 4, res: 0.05, mov: 3, rng: 1, spd: 10, crit: 0.15, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'ZOC. Brutal Cleave (CD 2): Sweeps target hex and 2 adjacent flank hexes for 0.8× physical ATK.',
+      ability: { id: 'sweeping_strike', name: 'Brutal Cleave', shortDesc: 'Hits target + 2 flanks', cooldown: 2, range: 1, damageMult: 0.8, damageType: 'physical' }
+    },
+    lizardman: {
+      className: 'Swamp Lizardman',
+      role: 'Scaled Guardian',
+      maxHp: 104, atk: 19, def: 6, res: 0.15, mov: 3, rng: 1, spd: 9, crit: 0.12, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'Armored Scales + ZOC. Tail Slam (CD 2): 0.8× ATK + knocks target back 1 hex.',
+      ability: { id: 'shield_bash', name: 'Tail Slam', shortDesc: 'Knockback 1 hex', cooldown: 2, range: 1, damageMult: 0.8, damageType: 'physical' }
+    },
+    hillgiant: {
+      className: 'Colossal Hill Giant',
+      role: '3-Hex Titan',
+      hexSize: 3,
+      maxHp: 210, atk: 26, def: 6, res: 0.10, mov: 2, rng: 2, spd: 6, crit: 0.12, zoc: true,
+      damageType: 'physical',
+      traitSummary: 'Colossal (3 Hexes) + ZOC + Reach 2. Boulder Sweep (CD 2): Cleaves target + 2 flank hexes for 0.85× physical ATK.',
+      ability: { id: 'sweeping_strike', name: 'Boulder Sweep', shortDesc: '3-hex sweeping cleave', cooldown: 2, range: 2, damageMult: 0.85, damageType: 'physical' }
+    }
+  };
+
+  // --- 6. GLADIATOR STABLE, XP, GOLD SHILLINGS & CLOUD SYNC ---
+  function getCharacterLevel(xp) {
+    return Math.min(20, 1 + Math.floor((Number(xp) || 0) / 100));
+  }
+
+  function normalizeRosterMember(m) {
+    const archKey = ARCHETYPES[m && m.archKey] ? m.archKey : 'vanguard';
+    return {
+      uid: m.uid || `char_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+      name: String(m.name || 'Gladiator').trim().slice(0, 24),
+      archKey,
+      xp: Math.max(0, Number(m.xp) || 0),
+      wins: Math.max(0, Number(m.wins) || 0),
+      losses: Math.max(0, Number(m.losses) || 0),
+      dead: Boolean(m.dead),
+      bonusHp: Math.max(0, Number(m.bonusHp) || 0),
+      bonusAtk: Math.max(0, Number(m.bonusAtk) || 0),
+      bonusDef: Math.max(0, Number(m.bonusDef) || 0),
+      bonusSpd: Math.max(0, Number(m.bonusSpd) || 0),
+      bonusCrit: Math.max(0, Number(m.bonusCrit) || 0),
+      activeInSquad: Boolean(m.activeInSquad)
+    };
+  }
+
+  function getNextUpgradeCost(member, statKey) {
+    let tier = 0;
+    if (statKey === 'hp') tier = Math.floor((member.bonusHp || 0) / 10);
+    else if (statKey === 'atk') tier = Math.floor((member.bonusAtk || 0) / 2);
+    else if (statKey === 'def') tier = Math.floor((member.bonusDef || 0) / 1);
+    else if (statKey === 'spd') tier = Math.floor((member.bonusSpd || 0) / 1);
+    return Math.round(20 * Math.pow(1.5, Math.max(0, tier)));
+  }
+
+  function getResurrectCost(member) {
+    const lvl = getCharacterLevel(member.xp);
+    return 25 + lvl * 10;
+  }
+
+  function mergeStableRosters(localList, cloudList) {
+    const map = new Map();
+    for (const item of [...localList, ...cloudList]) {
+      if (!item) continue;
+      const norm = normalizeRosterMember(item);
+      if (!map.has(norm.uid)) {
+        map.set(norm.uid, norm);
+      } else {
+        const prev = map.get(norm.uid);
+        map.set(norm.uid, {
+          ...prev,
+          name: norm.name || prev.name,
+          xp: Math.max(prev.xp, norm.xp),
+          wins: Math.max(prev.wins, norm.wins),
+          losses: Math.max(prev.losses, norm.losses),
+          dead: prev.dead && norm.dead,
+          bonusHp: Math.max(prev.bonusHp, norm.bonusHp),
+          bonusAtk: Math.max(prev.bonusAtk, norm.bonusAtk),
+          bonusDef: Math.max(prev.bonusDef, norm.bonusDef),
+          bonusSpd: Math.max(prev.bonusSpd, norm.bonusSpd),
+          bonusCrit: Math.max(prev.bonusCrit, norm.bonusCrit),
+          activeInSquad: norm.activeInSquad
+        });
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  function updateStableHeaderBadges() {
+    const lbl = document.getElementById('stableLoginLabel');
+    const accDisp = document.getElementById('activeAccountDisplay');
+    const goldDisp = document.getElementById('stableGoldDisplay');
+    const guestNotice = document.getElementById('goldGuestNotice');
+    const squadCount = document.getElementById('selectedSquadCount');
+
+    const activeLiving = playerStableRoster.filter(m => m.activeInSquad && !m.dead).length;
+    if (squadCount) squadCount.textContent = `${activeLiving} / 4`;
+
+    if (currentPlayerEmail) {
+      const shortName = currentPlayerEmail.split('@')[0];
+      if (lbl) lbl.textContent = shortName;
+      if (accDisp) accDisp.textContent = currentPlayerEmail;
+      if (goldDisp) goldDisp.textContent = `🪙 ${playerGoldShillings} Gold Shillings`;
+      if (guestNotice) guestNotice.classList.add('hidden');
+    } else {
+      if (lbl) lbl.textContent = 'Guest';
+      if (accDisp) accDisp.textContent = 'Guest';
+      if (goldDisp) goldDisp.textContent = '🪙 0 Gold Shillings';
+      if (guestNotice) guestNotice.classList.remove('hidden');
+    }
+  }
+
+  async function savePlayerStable(pushToCloud = true) {
+    const emailKey = currentPlayerEmail || 'guest';
+    const statusEl = document.getElementById('stableCloudStatus');
+    try {
+      const store = JSON.parse(localStorage.getItem(LOCAL_STABLE_KEY) || '{}');
+      store[emailKey] = {
+        goldShillings: playerGoldShillings,
+        roster: playerStableRoster,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(LOCAL_STABLE_KEY, JSON.stringify(store));
+    } catch (e) {}
+
+    updateStableHeaderBadges();
+
+    if (!pushToCloud || !currentPlayerEmail) return;
+    if (statusEl) statusEl.textContent = `Cloud Sync: Syncing ${currentPlayerEmail}...`;
+
+    try {
+      if (SCARDENZAR_API_URL) {
+        const res = await fetch(SCARDENZAR_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveStable',
+            email: currentPlayerEmail,
+            goldShillings: playerGoldShillings,
+            roster: playerStableRoster
+          })
+        });
+        if (res.ok) {
+          if (statusEl) statusEl.textContent = `Cloud Sync: ✓ Synced to Google Sheet (${currentPlayerEmail})`;
+          return;
+        }
+      } else {
+        const blobUrl = await getOrCreateFallbackBlobUrl(FALLBACK_STABLES_BLOB_KEY, {});
+        if (blobUrl) {
+          let allStables = {};
+          const getRes = await fetch(blobUrl);
+          if (getRes.ok) {
+            const parsed = await getRes.json();
+            if (parsed && typeof parsed === 'object') allStables = parsed;
+          }
+          allStables[currentPlayerEmail] = {
+            goldShillings: playerGoldShillings,
+            roster: playerStableRoster,
+            updatedAt: new Date().toISOString()
+          };
+          const putRes = await fetch(blobUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(allStables)
+          });
+          if (putRes.ok) {
+            if (statusEl) statusEl.textContent = `Cloud Sync: ✓ Synced to Cloud (${currentPlayerEmail})`;
+            return;
+          }
+        }
+      }
+      if (statusEl) statusEl.textContent = `Cloud Sync: Saved locally (cloud unreachable)`;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `Cloud Sync: Saved locally (offline)`;
+    }
+  }
+
+  async function loadPlayerStableForEmail(rawEmail, notifyUser = false) {
+    const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+    const statusEl = document.getElementById('stableCloudStatus');
+    const emailInput = document.getElementById('playerEmailInput');
+
+    currentPlayerEmail = cleanEmail;
+    try { localStorage.setItem(LOCAL_EMAIL_KEY, cleanEmail); } catch (e) {}
+    if (emailInput && cleanEmail) emailInput.value = cleanEmail;
+
+    let localRoster = [];
+    let localGold = cleanEmail ? 50 : 0;
+    let hasLocalRecord = false;
+
+    try {
+      const store = JSON.parse(localStorage.getItem(LOCAL_STABLE_KEY) || '{}');
+      const entry = store[cleanEmail || 'guest'];
+      if (entry && Array.isArray(entry.roster) && entry.roster.length > 0) {
+        localRoster = entry.roster.map(normalizeRosterMember);
+        if (typeof entry.goldShillings === 'number') {
+          localGold = entry.goldShillings;
+        }
+        hasLocalRecord = true;
+      }
+    } catch (e) {}
+
+    let cloudRoster = [];
+    let cloudGold = null;
+
+    if (cleanEmail) {
+      if (statusEl) statusEl.textContent = `Cloud Sync: Loading ${cleanEmail}...`;
+      try {
+        if (SCARDENZAR_API_URL) {
+          const res = await fetch(`${SCARDENZAR_API_URL}?action=getStable&email=${encodeURIComponent(cleanEmail)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.stable && Array.isArray(data.stable.roster)) {
+              cloudRoster = data.stable.roster.map(normalizeRosterMember);
+              if (typeof data.stable.goldShillings === 'number') {
+                cloudGold = data.stable.goldShillings;
+              }
+              if (statusEl) statusEl.textContent = `Cloud Sync: ✓ Loaded from Google Sheet (${cleanEmail})`;
+            } else if (statusEl) {
+              statusEl.textContent = `Cloud Sync: New account initialized (${cleanEmail})`;
+            }
+          }
+        } else {
+          const blobUrl = await getOrCreateFallbackBlobUrl(FALLBACK_STABLES_BLOB_KEY, {});
+          if (blobUrl) {
+            const res = await fetch(blobUrl);
+            if (res.ok) {
+              const allStables = await res.json();
+              const entry = allStables && allStables[cleanEmail];
+              if (entry && Array.isArray(entry.roster)) {
+                cloudRoster = entry.roster.map(normalizeRosterMember);
+                if (typeof entry.goldShillings === 'number') {
+                  cloudGold = entry.goldShillings;
+                }
+                if (statusEl) statusEl.textContent = `Cloud Sync: ✓ Loaded from Cloud (${cleanEmail})`;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Cloud Sync: Using local save (cloud unreachable)`;
+      }
+    } else if (statusEl) {
+      statusEl.textContent = `Cloud Sync: Playing as Guest (enter email to sync across devices)`;
+    }
+
+    const merged = mergeStableRosters(localRoster, cloudRoster);
+    if (merged.length > 0) {
+      playerStableRoster = merged;
+    } else if (!hasLocalRecord) {
+      playerStableRoster = createRandomWestStable();
+    }
+
+    if (cleanEmail) {
+      playerGoldShillings = cloudGold !== null ? Math.max(localGold, cloudGold) : localGold;
+    } else {
+      playerGoldShillings = 0;
+    }
+
+    updateStableHeaderBadges();
+    renderStableModal();
+    if (notifyUser) {
+      await savePlayerStable(true);
+    }
+  }
+
+  function renderStableModal() {
+    const listEl = document.getElementById('stableRosterList');
+    if (!listEl) return;
+    updateStableHeaderBadges();
+
+    const isSignedIn = Boolean(currentPlayerEmail);
+    const activeCount = playerStableRoster.filter(c => c.activeInSquad && !c.dead).length;
+
+    listEl.innerHTML = playerStableRoster.map((char) => {
+      const arch = ARCHETYPES[char.archKey] || ARCHETYPES.vanguard;
+      const lvl = getCharacterLevel(char.xp);
+      const xpInLevel = char.xp % 100;
+      const isDead = Boolean(char.dead);
+      const isSelected = Boolean(char.activeInSquad) && !isDead;
+
+      const hpCost = getNextUpgradeCost(char, 'hp');
+      const atkCost = getNextUpgradeCost(char, 'atk');
+      const defCost = getNextUpgradeCost(char, 'def');
+      const spdCost = getNextUpgradeCost(char, 'spd');
+      const resCost = getResurrectCost(char);
+
+      const maxHp = arch.maxHp + (lvl - 1) * 8 + (char.bonusHp || 0);
+      const atk = arch.atk + (lvl - 1) * 2 + (char.bonusAtk || 0);
+      const def = arch.def + (lvl - 1) * 1 + (char.bonusDef || 0);
+      const spd = arch.spd + (char.bonusSpd || 0);
+
+      return `
+        <div class="rounded-lg border ${isDead ? 'border-rose-800/70 bg-rose-950/20' : (isSelected ? 'border-emerald-500/60 bg-stone-900/95' : 'border-stone-800 bg-stone-950/80')} p-3 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" data-uid="${char.uid}" class="squad-toggle-cb w-4 h-4 accent-emerald-500 cursor-pointer"
+                ${isSelected ? 'checked' : ''} ${isDead || (!isSelected && activeCount >= 4) ? 'disabled' : ''} />
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-medieval text-sm font-bold ${isDead ? 'text-rose-300 line-through' : 'text-amber-100'}">${char.name}</span>
+                  <span class="px-1.5 py-0.2 text-[10px] font-bold rounded bg-amber-950 text-amber-300 border border-amber-500/40">Lv.${lvl}</span>
+                  <span class="text-[11px] text-stone-400">${arch.className}</span>
+                  ${isDead ? '<span class="px-1.5 py-0.2 text-[10px] font-bold rounded bg-rose-900 text-rose-100">💀 FALLEN</span>' : ''}
+                </div>
+                <div class="text-[11px] text-stone-400 mt-0.5">
+                  Record: <span class="text-emerald-300">${char.wins}W</span> / <span class="text-rose-300">${char.losses}L</span> • XP: ${xpInLevel}/100 • Stats: <span class="text-stone-200">${maxHp} HP | ${atk} ATK | ${def} DEF | ${spd} SPD</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              ${isDead ? `
+                <button data-uid="${char.uid}" data-cost="${resCost}" class="btn-resurrect px-2.5 py-1 rounded text-[11px] font-bold ${isSignedIn && playerGoldShillings >= resCost ? 'bg-emerald-800 hover:bg-emerald-700 text-emerald-50 border border-emerald-400/60' : 'bg-stone-800 text-stone-500 cursor-not-allowed'}" ${!isSignedIn || playerGoldShillings < resCost ? 'disabled' : ''}>
+                  ✨ Resurrect (🪙 ${resCost})
+                </button>
+              ` : ''}
+              ${playerStableRoster.length > 1 ? `
+                <button data-uid="${char.uid}" class="btn-dismiss-char px-2 py-1 rounded text-[11px] text-stone-400 hover:text-rose-300 border border-stone-800 hover:border-rose-700/60" title="Dismiss Fighter">
+                  ✕
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          ${!isDead ? `
+            <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-stone-800/80 text-[11px]">
+              <span class="text-amber-300/90 font-semibold mr-1">Train:</span>
+              <button data-uid="${char.uid}" data-stat="hp" data-cost="${hpCost}" class="btn-train-stat px-2 py-0.5 rounded border ${isSignedIn && playerGoldShillings >= hpCost ? 'border-amber-600/50 bg-stone-900 hover:bg-amber-950/60 text-amber-200' : 'border-stone-800 bg-stone-950 text-stone-500 cursor-not-allowed'}" ${!isSignedIn || playerGoldShillings < hpCost ? 'disabled' : ''}>
+                +10 HP (🪙 ${hpCost})
+              </button>
+              <button data-uid="${char.uid}" data-stat="atk" data-cost="${atkCost}" class="btn-train-stat px-2 py-0.5 rounded border ${isSignedIn && playerGoldShillings >= atkCost ? 'border-amber-600/50 bg-stone-900 hover:bg-amber-950/60 text-amber-200' : 'border-stone-800 bg-stone-950 text-stone-500 cursor-not-allowed'}" ${!isSignedIn || playerGoldShillings < atkCost ? 'disabled' : ''}>
+                +2 ATK (🪙 ${atkCost})
+              </button>
+              <button data-uid="${char.uid}" data-stat="def" data-cost="${defCost}" class="btn-train-stat px-2 py-0.5 rounded border ${isSignedIn && playerGoldShillings >= defCost ? 'border-amber-600/50 bg-stone-900 hover:bg-amber-950/60 text-amber-200' : 'border-stone-800 bg-stone-950 text-stone-500 cursor-not-allowed'}" ${!isSignedIn || playerGoldShillings < defCost ? 'disabled' : ''}>
+                +1 DEF (🪙 ${defCost})
+              </button>
+              <button data-uid="${char.uid}" data-stat="spd" data-cost="${spdCost}" class="btn-train-stat px-2 py-0.5 rounded border ${isSignedIn && playerGoldShillings >= spdCost ? 'border-amber-600/50 bg-stone-900 hover:bg-amber-950/60 text-amber-200' : 'border-stone-800 bg-stone-950 text-stone-500 cursor-not-allowed'}" ${!isSignedIn || playerGoldShillings < spdCost ? 'disabled' : ''}>
+                +1 SPD (🪙 ${spdCost})
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.squad-toggle-cb').forEach(cb => {
+      cb.addEventListener('change', async (e) => {
+        const uid = e.target.getAttribute('data-uid');
+        const member = playerStableRoster.find(m => m.uid === uid);
+        if (!member || member.dead) return;
+        const currActive = playerStableRoster.filter(m => m.activeInSquad && !m.dead).length;
+        if (e.target.checked && currActive >= 4) {
+          e.target.checked = false;
+          return;
+        }
+        member.activeInSquad = e.target.checked;
+        await savePlayerStable(true);
+        renderStableModal();
+      });
+    });
+
+    listEl.querySelectorAll('.btn-resurrect').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.getAttribute('data-uid');
+        const cost = Number(btn.getAttribute('data-cost')) || 0;
+        const member = playerStableRoster.find(m => m.uid === uid);
+        if (!member || !member.dead || !currentPlayerEmail || playerGoldShillings < cost) return;
+        playerGoldShillings -= cost;
+        member.dead = false;
+        const currActive = playerStableRoster.filter(m => m.activeInSquad && !m.dead).length;
+        if (currActive < 4) member.activeInSquad = true;
+        await savePlayerStable(true);
+        renderStableModal();
+      });
+    });
+
+    listEl.querySelectorAll('.btn-train-stat').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.getAttribute('data-uid');
+        const stat = btn.getAttribute('data-stat');
+        const cost = Number(btn.getAttribute('data-cost')) || 0;
+        const member = playerStableRoster.find(m => m.uid === uid);
+        if (!member || member.dead || !currentPlayerEmail || playerGoldShillings < cost) return;
+        playerGoldShillings -= cost;
+        if (stat === 'hp') member.bonusHp = (member.bonusHp || 0) + 10;
+        else if (stat === 'atk') member.bonusAtk = (member.bonusAtk || 0) + 2;
+        else if (stat === 'def') member.bonusDef = (member.bonusDef || 0) + 1;
+        else if (stat === 'spd') member.bonusSpd = (member.bonusSpd || 0) + 1;
+        await savePlayerStable(true);
+        renderStableModal();
+      });
+    });
+
+    listEl.querySelectorAll('.btn-dismiss-char').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.getAttribute('data-uid');
+        if (playerStableRoster.length <= 1) return;
+        playerStableRoster = playerStableRoster.filter(m => m.uid !== uid);
+        await savePlayerStable(true);
+        renderStableModal();
+      });
+    });
+  }
+
+  // --- 7. PORTRAIT SPRITES & ANIMATED INSPECTOR SCENE RENDERER ---
+  const portraitCache = new Map();
+
+  function updateInspectorPortraitMedia(unit) {
+    const gifEl = document.getElementById('inspectorPortraitGif');
+    if (!gifEl) return;
+    const archKey = unit ? unit.archKey : 'vanguard';
+    const gifUrl = GITHUB_ASSET_URLS[archKey];
+
+    if (gifUrl && !failedGifUrls.has(gifUrl)) {
+      if (gifEl.getAttribute('data-src') !== gifUrl) {
+        gifEl.setAttribute('data-src', gifUrl);
+        gifEl.onerror = () => {
+          failedGifUrls.add(gifUrl);
+          gifEl.classList.add('hidden');
+        };
+        gifEl.src = gifUrl;
+      }
+      gifEl.classList.remove('hidden');
+    } else {
+      gifEl.classList.add('hidden');
+    }
+  }
+
+  function renderAnimatedInspectorPortrait(time = 0) {
+    const pCanvas = document.getElementById('inspectorPortraitCanvas');
+    if (!pCanvas) return;
+    const pCtx = pCanvas.getContext('2d');
+    const w = pCanvas.width;
+    const h = pCanvas.height;
+    const cx = w * 0.5;
+    const groundY = h - 18;
+
+    let unit = null;
+    if (hoveredHex) unit = findLivingUnitAt(hoveredHex.col, hoveredHex.row);
+    if (!unit && inspectedUnitId) unit = units.find(u => u.id === inspectedUnitId && u.hp > 0);
+    if (!unit) unit = units.find(u => u.id === activeUnitId && u.hp > 0);
+
+    updateInspectorPortraitMedia(unit);
+
+    const archKey = unit ? unit.archKey : 'vanguard';
+    const isWest = !unit || unit.team === 'west';
+
+    const t = time * 0.0036;
+    const breathe = Math.sin(t * 1.35) * 2.4;
+    const sway = Math.cos(t * 0.8) * 3.4;
+    const weaponMotion = Math.sin(t * 1.45) * 0.14;
+    const blink = (Math.floor(time / 240) % 23) === 0;
+
+    let sceneType = 'frazetta_citadel';
+    if (['archer', 'lizardman', 'goblin', 'direwolf'].includes(archKey)) sceneType = 'hildebrandt_glade';
+    else if (['pyromancer', 'cultist', 'hellhound'].includes(archKey)) sceneType = 'corben_abyss';
+    else if (['hillgiant', 'orc', 'ogre', 'bandit'].includes(archKey)) sceneType = 'frazetta_crags';
+    else if (archKey === 'skeleton') sceneType = 'corben_catacomb';
+
+    pCtx.save();
+
+    if (sceneType === 'hildebrandt_glade') {
+      const sky = pCtx.createLinearGradient(0, 0, w * 0.25, h);
+      sky.addColorStop(0, '#132a13');
+      sky.addColorStop(0.38, '#2d5a27');
+      sky.addColorStop(0.68, '#b5832b');
+      sky.addColorStop(1, '#1b140d');
+      pCtx.fillStyle = sky;
+      pCtx.fillRect(0, 0, w, h);
+
+      const halo = pCtx.createRadialGradient(cx, groundY - 96, 6, cx, groundY - 96, 86);
+      halo.addColorStop(0, 'rgba(254, 243, 199, 0.65)');
+      halo.addColorStop(0.42, 'rgba(245, 158, 11, 0.28)');
+      halo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      pCtx.fillStyle = halo;
+      pCtx.fillRect(0, 0, w, h);
+
+      pCtx.fillStyle = '#141f14';
+      pCtx.fillRect(6, 0, 22, groundY);
+      pCtx.fillRect(w - 26, 0, 24, groundY);
+      pCtx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      pCtx.fillRect(26, 0, 3, groundY);
+      pCtx.fillRect(w - 28, 0, 3, groundY);
+
+      pCtx.fillStyle = '#0c1f10';
+      pCtx.beginPath();
+      pCtx.arc(20, 12, 36, 0, Math.PI * 2);
+      pCtx.arc(78, 4, 32, 0, Math.PI * 2);
+      pCtx.arc(w - 20, 14, 38, 0, Math.PI * 2);
+      pCtx.fill();
+
+      const floorGrad = pCtx.createLinearGradient(0, groundY - 12, 0, h);
+      floorGrad.addColorStop(0, '#365314');
+      floorGrad.addColorStop(1, '#14170c');
+      pCtx.fillStyle = floorGrad;
+      pCtx.fillRect(0, groundY - 10, w, h - groundY + 10);
+
+      for (let i = 0; i < 8; i++) {
+        const fx = ((i * 29 + time * 0.014) % (w - 14)) + 7;
+        const fy = 26 + ((i * 23 + Math.sin(t + i) * 14) % (groundY - 36));
+        pCtx.fillStyle = `rgba(254, 249, 195, ${0.45 + Math.sin(t * 2.2 + i) * 0.4})`;
+        pCtx.beginPath();
+        pCtx.arc(fx, fy, 1.7, 0, Math.PI * 2);
+        pCtx.fill();
+      }
+
+    } else if (sceneType === 'frazetta_crags') {
+      const sky = pCtx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, '#1c0d0c');
+      sky.addColorStop(0.35, '#5c1d16');
+      sky.addColorStop(0.68, '#b45309');
+      sky.addColorStop(1, '#fde68a');
+      pCtx.fillStyle = sky;
+      pCtx.fillRect(0, 0, w, groundY);
+
+      pCtx.fillStyle = 'rgba(28, 12, 10, 0.65)';
+      pCtx.beginPath();
+      pCtx.ellipse(38, 28 + Math.sin(t * 0.5) * 2, 48, 16, -0.15, 0, Math.PI * 2);
+      pCtx.ellipse(w - 32, 42 - Math.sin(t * 0.5) * 2, 52, 18, 0.12, 0, Math.PI * 2);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#1f1210';
+      pCtx.beginPath();
+      pCtx.moveTo(0, groundY - 12);
+      pCtx.lineTo(28, groundY - 68);
+      pCtx.lineTo(64, groundY - 36);
+      pCtx.lineTo(116, groundY - 76);
+      pCtx.lineTo(154, groundY - 44);
+      pCtx.lineTo(w, groundY - 62);
+      pCtx.lineTo(w, groundY);
+      pCtx.lineTo(0, groundY);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      pCtx.lineWidth = 1.5;
+      pCtx.stroke();
+
+      const earthGrad = pCtx.createLinearGradient(0, groundY - 18, 0, h);
+      earthGrad.addColorStop(0, '#451a03');
+      earthGrad.addColorStop(1, '#120a06');
+      pCtx.fillStyle = earthGrad;
+      pCtx.fillRect(0, groundY - 14, w, h - groundY + 14);
+
+      const mistGrad = pCtx.createLinearGradient(0, groundY - 26, 0, groundY + 6);
+      mistGrad.addColorStop(0, 'rgba(253, 230, 138, 0)');
+      mistGrad.addColorStop(0.5, 'rgba(253, 230, 138, 0.24)');
+      mistGrad.addColorStop(1, 'rgba(28, 16, 10, 0)');
+      pCtx.fillStyle = mistGrad;
+      pCtx.fillRect(0, groundY - 26, w, 32);
+
+    } else if (sceneType === 'corben_abyss' || sceneType === 'corben_catacomb') {
+      const bg = pCtx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#1e092b');
+      bg.addColorStop(0.48, sceneType === 'corben_abyss' ? '#4c0519' : '#172554');
+      bg.addColorStop(1, '#09050d');
+      pCtx.fillStyle = bg;
+      pCtx.fillRect(0, 0, w, h);
+
+      const auraColor = isWest ? 'rgba(249, 115, 22, 0.48)' : 'rgba(56, 189, 248, 0.45)';
+      const rGlow = pCtx.createRadialGradient(cx, h * 0.44, 6, cx, h * 0.44, 84);
+      rGlow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+      rGlow.addColorStop(0.45, auraColor);
+      rGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      pCtx.fillStyle = rGlow;
+      pCtx.fillRect(0, 0, w, h);
+
+      pCtx.fillStyle = '#12081a';
+      pCtx.fillRect(10, 20, 18, groundY - 20);
+      pCtx.fillRect(w - 28, 20, 18, groundY - 20);
+      pCtx.strokeStyle = isWest ? 'rgba(251, 146, 60, 0.45)' : 'rgba(125, 211, 252, 0.45)';
+      pCtx.lineWidth = 1.5;
+      pCtx.strokeRect(10, 20, 18, groundY - 20);
+      pCtx.strokeRect(w - 28, 20, 18, groundY - 20);
+
+      pCtx.fillStyle = '#160b1f';
+      pCtx.fillRect(0, groundY - 8, w, h - groundY + 8);
+
+    } else {
+      const wallGrad = pCtx.createLinearGradient(0, 0, w, h);
+      wallGrad.addColorStop(0, '#1a110d');
+      wallGrad.addColorStop(0.45, '#3b2316');
+      wallGrad.addColorStop(1, '#120c09');
+      pCtx.fillStyle = wallGrad;
+      pCtx.fillRect(0, 0, w, h);
+
+      const flicker = Math.sin(t * 4.5) * 4;
+      const backGlow = pCtx.createRadialGradient(cx - 10, groundY - 88, 6, cx, groundY - 82, 92 + flicker);
+      backGlow.addColorStop(0, 'rgba(253, 224, 71, 0.52)');
+      backGlow.addColorStop(0.45, 'rgba(234, 88, 12, 0.28)');
+      backGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      pCtx.fillStyle = backGlow;
+      pCtx.fillRect(0, 0, w, h);
+
+      pCtx.strokeStyle = 'rgba(12, 8, 6, 0.65)';
+      pCtx.lineWidth = 1.6;
+      const rowH = 22;
+      for (let ry = 14; ry < groundY; ry += rowH) {
+        pCtx.beginPath();
+        pCtx.moveTo(0, ry);
+        pCtx.lineTo(w, ry);
+        pCtx.stroke();
+        const offset = ((ry / rowH) % 2) * 22;
+        for (let bx = offset; bx < w; bx += 44) {
+          pCtx.beginPath();
+          pCtx.moveTo(bx, ry);
+          pCtx.lineTo(bx, ry + rowH);
+          pCtx.stroke();
+        }
+      }
+
+      pCtx.fillStyle = '#1c140f';
+      pCtx.fillRect(0, groundY - 8, w, h - groundY + 8);
+    }
+
+    const shadowScale = 1 - breathe * 0.02;
+    pCtx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    pCtx.beginPath();
+    pCtx.ellipse(cx, groundY + 2, 38 * shadowScale, 8.5 * shadowScale, 0, 0, Math.PI * 2);
+    pCtx.fill();
+
+    const primary = isWest ? '#dc2626' : '#2563eb';
+    const primaryDark = isWest ? '#450a0a' : '#172554';
+    const trim = isWest ? '#fbbf24' : '#e2e8f0';
+    const rimLight = isWest ? '#fde68a' : '#bae6fd';
+
+    if (archKey === 'vanguard') {
+      const capeGrad = pCtx.createLinearGradient(cx - 36, groundY - 104, cx + 36, groundY);
+      capeGrad.addColorStop(0, primary);
+      capeGrad.addColorStop(0.5, primaryDark);
+      capeGrad.addColorStop(1, '#09090b');
+      pCtx.fillStyle = capeGrad;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 25, groundY - 104 + breathe);
+      pCtx.quadraticCurveTo(cx - 42 + sway, groundY - 46, cx - 34 + sway * 1.4, groundY - 2);
+      pCtx.lineTo(cx + 34 + sway * 1.4, groundY - 2);
+      pCtx.quadraticCurveTo(cx + 42 + sway, groundY - 46, cx + 25, groundY - 104 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+
+      const legGrad = pCtx.createLinearGradient(cx - 22, 0, cx + 22, 0);
+      legGrad.addColorStop(0, '#1e293b');
+      legGrad.addColorStop(0.35, '#cbd5e1');
+      legGrad.addColorStop(0.7, '#475569');
+      legGrad.addColorStop(1, '#0f172a');
+      pCtx.fillStyle = legGrad;
+      pCtx.beginPath();
+      pCtx.roundRect(cx - 20, groundY - 58, 15, 58, 4);
+      pCtx.roundRect(cx + 5, groundY - 58, 15, 58, 4);
+      pCtx.fill();
+
+      const torsoGrad = pCtx.createLinearGradient(cx - 30, groundY - 114, cx + 30, groundY - 54);
+      torsoGrad.addColorStop(0, '#f8fafc');
+      torsoGrad.addColorStop(0.3, '#94a3b8');
+      torsoGrad.addColorStop(0.75, '#334155');
+      torsoGrad.addColorStop(1, '#0f172a');
+      pCtx.fillStyle = torsoGrad;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 29, groundY - 108 + breathe);
+      pCtx.lineTo(cx + 29, groundY - 108 + breathe);
+      pCtx.lineTo(cx + 20, groundY - 56 + breathe);
+      pCtx.lineTo(cx - 20, groundY - 56 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.4;
+      pCtx.stroke();
+
+      pCtx.fillStyle = torsoGrad;
+      pCtx.beginPath();
+      pCtx.arc(cx - 28, groundY - 98 + breathe, 14, Math.PI * 0.65, Math.PI * 1.95);
+      pCtx.arc(cx + 28, groundY - 98 + breathe, 14, Math.PI * 1.05, Math.PI * 2.35);
+      pCtx.fill();
+
+      pCtx.fillStyle = primary;
+      pCtx.fillRect(cx - 8, groundY - 106 + breathe, 16, 56);
+      pCtx.strokeStyle = trim;
+      pCtx.lineWidth = 1.6;
+      pCtx.strokeRect(cx - 8, groundY - 106 + breathe, 16, 56);
+
+      pCtx.save();
+      pCtx.translate(cx + 32, groundY - 72 + breathe);
+      pCtx.rotate(-0.28 + weaponMotion);
+      const bladeGrad = pCtx.createLinearGradient(-4, 0, 4, 0);
+      bladeGrad.addColorStop(0, '#64748b');
+      bladeGrad.addColorStop(0.45, '#ffffff');
+      bladeGrad.addColorStop(1, '#1e293b');
+      pCtx.fillStyle = bladeGrad;
+      pCtx.beginPath();
+      pCtx.moveTo(-4.5, 0);
+      pCtx.lineTo(-2.5, -76);
+      pCtx.lineTo(0, -88);
+      pCtx.lineTo(2.5, -76);
+      pCtx.lineTo(4.5, 0);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.fillStyle = trim;
+      pCtx.fillRect(-13, -2, 26, 5);
+      pCtx.fillStyle = '#451a03';
+      pCtx.fillRect(-2.5, 3, 5, 14);
+      pCtx.restore();
+
+      pCtx.fillStyle = torsoGrad;
+      pCtx.beginPath();
+      pCtx.roundRect(cx - 15, groundY - 145 + breathe * 1.1, 30, 35, [15, 15, 8, 8]);
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.4;
+      pCtx.stroke();
+
+      pCtx.fillStyle = primary;
+      pCtx.beginPath();
+      pCtx.moveTo(cx, groundY - 146 + breathe * 1.1);
+      pCtx.quadraticCurveTo(cx - 24 + sway, groundY - 160 + breathe * 1.1, cx - 30 + sway * 1.3, groundY - 130 + breathe * 1.1);
+      pCtx.quadraticCurveTo(cx - 12, groundY - 138 + breathe * 1.1, cx, groundY - 146 + breathe * 1.1);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#09090b';
+      pCtx.fillRect(cx - 11, groundY - 130 + breathe * 1.1, 22, 4.5);
+      pCtx.fillStyle = isWest ? '#fde047' : '#38bdf8';
+      if (!blink) {
+        pCtx.fillRect(cx - 8, groundY - 129 + breathe * 1.1, 5, 2.4);
+        pCtx.fillRect(cx + 3, groundY - 129 + breathe * 1.1, 5, 2.4);
+      }
+
+      pCtx.save();
+      pCtx.translate(cx - 28, groundY - 68 + breathe * 0.9);
+      pCtx.beginPath();
+      pCtx.moveTo(-18, -27);
+      pCtx.lineTo(18, -27);
+      pCtx.lineTo(15, 8);
+      pCtx.lineTo(0, 33);
+      pCtx.lineTo(-15, 8);
+      pCtx.closePath();
+      pCtx.fillStyle = primaryDark;
+      pCtx.fill();
+      pCtx.lineWidth = 3;
+      pCtx.strokeStyle = trim;
+      pCtx.stroke();
+      pCtx.restore();
+
+    } else if (archKey === 'halberdier') {
+      pCtx.fillStyle = '#1c1917';
+      pCtx.fillRect(cx - 18, groundY - 56, 14, 56);
+      pCtx.fillRect(cx + 4, groundY - 56, 14, 56);
+
+      const coatGrad = pCtx.createLinearGradient(cx - 24, groundY - 106, cx + 24, groundY - 46);
+      coatGrad.addColorStop(0, '#64748b');
+      coatGrad.addColorStop(0.5, '#334155');
+      coatGrad.addColorStop(1, '#0f172a');
+      pCtx.fillStyle = coatGrad;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 25, groundY - 106 + breathe);
+      pCtx.lineTo(cx + 25, groundY - 106 + breathe);
+      pCtx.lineTo(cx + 21, groundY - 46 + breathe);
+      pCtx.lineTo(cx - 21, groundY - 46 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.strokeStyle = '#78350f';
+      pCtx.lineWidth = 5;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 19, groundY - 104 + breathe);
+      pCtx.lineTo(cx + 17, groundY - 64 + breathe);
+      pCtx.stroke();
+      pCtx.fillStyle = primary;
+      pCtx.fillRect(cx - 21, groundY - 66 + breathe, 42, 10);
+
+      pCtx.save();
+      pCtx.translate(cx + 26, groundY - 62 + breathe * 0.8);
+      pCtx.rotate(0.14 + weaponMotion * 0.6);
+      pCtx.strokeStyle = '#451a03';
+      pCtx.lineWidth = 4.5;
+      pCtx.beginPath();
+      pCtx.moveTo(0, 62);
+      pCtx.lineTo(0, -110);
+      pCtx.stroke();
+
+      pCtx.fillStyle = '#f8fafc';
+      pCtx.beginPath();
+      pCtx.moveTo(-4, -94);
+      pCtx.lineTo(0, -124);
+      pCtx.lineTo(4, -94);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.fillStyle = '#cbd5e1';
+      pCtx.beginPath();
+      pCtx.moveTo(0, -96);
+      pCtx.quadraticCurveTo(-26, -84, -19, -62);
+      pCtx.lineTo(0, -74);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.restore();
+
+      const skinGrad = pCtx.createRadialGradient(cx - 4, groundY - 126, 2, cx, groundY - 124, 15);
+      skinGrad.addColorStop(0, '#fed7aa');
+      skinGrad.addColorStop(0.6, '#c2855a');
+      skinGrad.addColorStop(1, '#451a03');
+      pCtx.fillStyle = skinGrad;
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 124 + breathe * 1.1, 14, 0, Math.PI * 2);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#09090b';
+      if (!blink) {
+        pCtx.fillRect(cx - 7, groundY - 125 + breathe * 1.1, 4, 2.5);
+        pCtx.fillRect(cx + 3, groundY - 125 + breathe * 1.1, 4, 2.5);
+      }
+
+      pCtx.fillStyle = '#cbd5e1';
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 129 + breathe * 1.1, 16, Math.PI, Math.PI * 2);
+      pCtx.fill();
+      pCtx.beginPath();
+      pCtx.ellipse(cx, groundY - 129 + breathe * 1.1, 26, 4.8, 0, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.4;
+      pCtx.stroke();
+
+    } else if (archKey === 'rogue' || archKey === 'goblin') {
+      const isGob = archKey === 'goblin';
+      const skin = isGob ? '#65a30d' : '#d6a27e';
+
+      pCtx.fillStyle = '#09090b';
+      pCtx.fillRect(cx - 16, groundY - 54, 12, 54);
+      pCtx.fillRect(cx + 4, groundY - 54, 12, 54);
+
+      pCtx.fillStyle = '#18181b';
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 21, groundY - 102 + breathe);
+      pCtx.lineTo(cx + 21, groundY - 102 + breathe);
+      pCtx.lineTo(cx + 16, groundY - 52 + breathe);
+      pCtx.lineTo(cx - 16, groundY - 52 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.fillStyle = primaryDark;
+      pCtx.beginPath();
+      pCtx.ellipse(cx, groundY - 100 + breathe, 23, 8.5, 0, 0, Math.PI * 2);
+      pCtx.fill();
+
+      const jabL = Math.sin(t * 2.2) * 4;
+      const jabR = -Math.sin(t * 2.2) * 4;
+      pCtx.fillStyle = '#f8fafc';
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 24, groundY - 66 + breathe + jabL);
+      pCtx.lineTo(cx - 40, groundY - 96 + breathe + jabL);
+      pCtx.lineTo(cx - 20, groundY - 72 + breathe + jabL);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.beginPath();
+      pCtx.moveTo(cx + 24, groundY - 66 + breathe + jabR);
+      pCtx.lineTo(cx + 40, groundY - 96 + breathe + jabR);
+      pCtx.lineTo(cx + 20, groundY - 72 + breathe + jabR);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.fillStyle = skin;
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 122 + breathe * 1.15, 14, 0, Math.PI * 2);
+      pCtx.fill();
+
+      if (isGob) {
+        pCtx.beginPath();
+        pCtx.moveTo(cx - 13, groundY - 123 + breathe * 1.15);
+        pCtx.lineTo(cx - 36, groundY - 134 + breathe * 1.15);
+        pCtx.lineTo(cx - 12, groundY - 115 + breathe * 1.15);
+        pCtx.moveTo(cx + 13, groundY - 123 + breathe * 1.15);
+        pCtx.lineTo(cx + 36, groundY - 134 + breathe * 1.15);
+        pCtx.lineTo(cx + 12, groundY - 115 + breathe * 1.15);
+        pCtx.fill();
+      } else {
+        pCtx.fillStyle = '#09090b';
+        pCtx.beginPath();
+        pCtx.moveTo(cx, groundY - 148 + breathe * 1.15);
+        pCtx.quadraticCurveTo(cx + 23, groundY - 128 + breathe * 1.15, cx + 19, groundY - 102 + breathe * 1.15);
+        pCtx.lineTo(cx - 19, groundY - 102 + breathe * 1.15);
+        pCtx.quadraticCurveTo(cx - 23, groundY - 128 + breathe * 1.15, cx, groundY - 148 + breathe * 1.15);
+        pCtx.fill();
+        pCtx.strokeStyle = rimLight;
+        pCtx.lineWidth = 1.2;
+        pCtx.stroke();
+        pCtx.fillStyle = skin;
+        pCtx.fillRect(cx - 10, groundY - 126 + breathe * 1.15, 20, 6);
+      }
+
+      pCtx.fillStyle = isGob ? '#ef4444' : '#fef08a';
+      if (!blink) {
+        pCtx.fillRect(cx - 8, groundY - 125 + breathe * 1.15, 5, 2.5);
+        pCtx.fillRect(cx + 3, groundY - 125 + breathe * 1.15, 5, 2.5);
+      }
+
+    } else if (archKey === 'archer' || archKey === 'bandit' || archKey === 'kobold') {
+      const isKob = archKey === 'kobold';
+      const tunic = isKob ? '#78350f' : (isWest ? '#14532d' : '#1e3a8a');
+
+      pCtx.fillStyle = '#291504';
+      pCtx.fillRect(cx - 16, groundY - 54, 12, 54);
+      pCtx.fillRect(cx + 4, groundY - 54, 12, 54);
+
+      pCtx.fillStyle = tunic;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 22, groundY - 104 + breathe);
+      pCtx.lineTo(cx + 22, groundY - 104 + breathe);
+      pCtx.lineTo(cx + 25, groundY - 42 + breathe);
+      pCtx.lineTo(cx - 25, groundY - 42 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.1;
+      pCtx.stroke();
+
+      pCtx.fillStyle = '#78350f';
+      pCtx.fillRect(cx - 23, groundY - 122 + breathe, 7, 26);
+      pCtx.fillStyle = '#fef3c7';
+      pCtx.fillRect(cx - 23, groundY - 127 + breathe, 2, 5);
+      pCtx.fillRect(cx - 19, groundY - 128 + breathe, 2, 6);
+
+      pCtx.fillStyle = isKob ? '#d97706' : '#e2b08d';
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 123 + breathe * 1.1, 14, 0, Math.PI * 2);
+      pCtx.fill();
+
+      if (isKob) {
+        pCtx.fillStyle = '#fef3c7';
+        pCtx.beginPath();
+        pCtx.moveTo(cx - 8, groundY - 134 + breathe * 1.1);
+        pCtx.lineTo(cx - 19, groundY - 154 + breathe * 1.1);
+        pCtx.lineTo(cx - 2, groundY - 136 + breathe * 1.1);
+        pCtx.moveTo(cx + 8, groundY - 134 + breathe * 1.1);
+        pCtx.lineTo(cx + 19, groundY - 154 + breathe * 1.1);
+        pCtx.lineTo(cx + 2, groundY - 136 + breathe * 1.1);
+        pCtx.fill();
+      } else {
+        pCtx.fillStyle = tunic;
+        pCtx.beginPath();
+        pCtx.arc(cx, groundY - 126 + breathe * 1.1, 17, Math.PI * 0.85, Math.PI * 2.15);
+        pCtx.lineTo(cx + 16, groundY - 108 + breathe * 1.1);
+        pCtx.lineTo(cx - 16, groundY - 108 + breathe * 1.1);
+        pCtx.closePath();
+        pCtx.fill();
+      }
+
+      pCtx.fillStyle = isKob ? '#fef08a' : '#09090b';
+      if (!blink) {
+        pCtx.fillRect(cx - 7, groundY - 124 + breathe * 1.1, 4, 2.5);
+        pCtx.fillRect(cx + 3, groundY - 124 + breathe * 1.1, 4, 2.5);
+      }
+
+      pCtx.save();
+      pCtx.translate(cx + 18, groundY - 76 + breathe);
+      pCtx.strokeStyle = '#92400e';
+      pCtx.lineWidth = 4.5;
+      pCtx.beginPath();
+      pCtx.arc(-8, 0, 48, -Math.PI * 0.42, Math.PI * 0.42);
+      pCtx.stroke();
+
+      const draw = Math.sin(t * 1.6) * 3.5;
+      pCtx.strokeStyle = '#fef9c3';
+      pCtx.lineWidth = 1.3;
+      pCtx.beginPath();
+      pCtx.moveTo(4, -46);
+      pCtx.lineTo(-16 + draw, 0);
+      pCtx.lineTo(4, 46);
+      pCtx.stroke();
+
+      pCtx.strokeStyle = '#f59e0b';
+      pCtx.lineWidth = 2.2;
+      pCtx.beginPath();
+      pCtx.moveTo(-16 + draw, 0);
+      pCtx.lineTo(44 + draw, 0);
+      pCtx.stroke();
+      pCtx.restore();
+
+    } else if (archKey === 'pyromancer' || archKey === 'cultist') {
+      const robe = archKey === 'cultist' ? '#3b0764' : primaryDark;
+      const flameCore = '#ffffff';
+      const flameMid = isWest ? '#f97316' : '#38bdf8';
+
+      pCtx.fillStyle = robe;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 19, groundY - 106 + breathe);
+      pCtx.lineTo(cx + 19, groundY - 106 + breathe);
+      pCtx.lineTo(cx + 32, groundY);
+      pCtx.lineTo(cx - 32, groundY);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = trim;
+      pCtx.lineWidth = 1.8;
+      pCtx.stroke();
+
+      pCtx.fillStyle = archKey === 'cultist' ? '#09090b' : '#e5b898';
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 124 + breathe * 1.1, 14, 0, Math.PI * 2);
+      pCtx.fill();
+
+      if (archKey === 'pyromancer') {
+        pCtx.fillStyle = '#f8fafc';
+        pCtx.beginPath();
+        pCtx.moveTo(cx - 10, groundY - 116 + breathe * 1.1);
+        pCtx.lineTo(cx + 10, groundY - 116 + breathe * 1.1);
+        pCtx.lineTo(cx, groundY - 88 + breathe * 1.1);
+        pCtx.closePath();
+        pCtx.fill();
+      }
+
+      pCtx.fillStyle = robe;
+      pCtx.beginPath();
+      pCtx.moveTo(cx + sway * 1.2, groundY - 166 + breathe * 1.1);
+      pCtx.lineTo(cx + 23, groundY - 127 + breathe * 1.1);
+      pCtx.lineTo(cx - 23, groundY - 127 + breathe * 1.1);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.2;
+      pCtx.stroke();
+
+      pCtx.fillStyle = flameCore;
+      pCtx.fillRect(cx - 7, groundY - 125 + breathe * 1.1, 4.5, 2.5);
+      pCtx.fillRect(cx + 2.5, groundY - 125 + breathe * 1.1, 4.5, 2.5);
+
+      const orbY = groundY - 86 + breathe + Math.sin(t * 2.8) * 4;
+      const orbR = 16 + Math.sin(t * 4) * 3;
+      const orbGrad = pCtx.createRadialGradient(cx - 30, orbY, 2, cx - 30, orbY, orbR);
+      orbGrad.addColorStop(0, flameCore);
+      orbGrad.addColorStop(0.5, flameMid);
+      orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      pCtx.fillStyle = orbGrad;
+      pCtx.beginPath();
+      pCtx.arc(cx - 30, orbY, orbR, 0, Math.PI * 2);
+      pCtx.fill();
+
+      pCtx.strokeStyle = '#451a03';
+      pCtx.lineWidth = 4;
+      pCtx.beginPath();
+      pCtx.moveTo(cx + 28, groundY);
+      pCtx.lineTo(cx + 28, groundY - 124 + breathe * 0.6);
+      pCtx.stroke();
+
+      const staffGrad = pCtx.createRadialGradient(cx + 28, groundY - 132 + breathe * 0.6, 2, cx + 28, groundY - 132 + breathe * 0.6, 17);
+      staffGrad.addColorStop(0, flameCore);
+      staffGrad.addColorStop(0.55, flameMid);
+      staffGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      pCtx.fillStyle = staffGrad;
+      pCtx.beginPath();
+      pCtx.arc(cx + 28, groundY - 132 + breathe * 0.6, 17, 0, Math.PI * 2);
+      pCtx.fill();
+
+    } else if (archKey === 'skeleton') {
+      pCtx.fillStyle = '#18181b';
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 21, groundY - 104 + breathe);
+      pCtx.lineTo(cx + 21, groundY - 104 + breathe);
+      pCtx.lineTo(cx + 25, groundY - 22);
+      pCtx.lineTo(cx - 25, groundY - 22);
+      pCtx.closePath();
+      pCtx.fill();
+
+      pCtx.strokeStyle = '#f8fafc';
+      pCtx.lineWidth = 3.5;
+      pCtx.beginPath();
+      pCtx.moveTo(cx - 10, groundY - 46);
+      pCtx.lineTo(cx - 10, groundY);
+      pCtx.moveTo(cx + 10, groundY - 46);
+      pCtx.lineTo(cx + 10, groundY);
+      pCtx.stroke();
+
+      for (let ry = -96; ry <= -72; ry += 7) {
+        pCtx.beginPath();
+        pCtx.moveTo(cx - 13, groundY + ry + breathe);
+        pCtx.lineTo(cx + 13, groundY + ry + breathe);
+        pCtx.stroke();
+      }
+
+      pCtx.fillStyle = '#f8fafc';
+      pCtx.beginPath();
+      pCtx.arc(cx, groundY - 124 + breathe * 1.15, 15, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.fillRect(cx - 8, groundY - 112 + breathe * 1.15, 16, 9);
+
+      pCtx.fillStyle = '#09090b';
+      pCtx.beginPath();
+      pCtx.arc(cx - 5.5, groundY - 124 + breathe * 1.15, 4, 0, Math.PI * 2);
+      pCtx.arc(cx + 5.5, groundY - 124 + breathe * 1.15, 4, 0, Math.PI * 2);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#38bdf8';
+      pCtx.beginPath();
+      pCtx.arc(cx - 5.5, groundY - 124 + breathe * 1.15, 2, 0, Math.PI * 2);
+      pCtx.arc(cx + 5.5, groundY - 124 + breathe * 1.15, 2, 0, Math.PI * 2);
+      pCtx.fill();
+
+    } else if (archKey === 'direwolf' || archKey === 'hellhound') {
+      const isHound = archKey === 'hellhound';
+      pCtx.fillStyle = isHound ? '#450a0a' : '#18181b';
+      pCtx.fillRect(cx - 32, groundY - 44, 10, 44);
+      pCtx.fillRect(cx - 14, groundY - 40, 10, 40);
+      pCtx.fillRect(cx + 12, groundY - 44, 10, 44);
+      pCtx.fillRect(cx + 26, groundY - 40, 10, 40);
+
+      const furGrad = pCtx.createLinearGradient(cx - 42, groundY - 82, cx + 36, groundY - 36);
+      furGrad.addColorStop(0, isHound ? '#b91c1c' : '#71717a');
+      furGrad.addColorStop(0.5, isHound ? '#450a0a' : '#27272a');
+      furGrad.addColorStop(1, '#09090b');
+      pCtx.fillStyle = furGrad;
+      pCtx.beginPath();
+      pCtx.ellipse(cx - 4, groundY - 58 + breathe, 42, 24, -0.12, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.strokeStyle = isHound ? '#fb923c' : rimLight;
+      pCtx.lineWidth = 1.2;
+      pCtx.stroke();
+
+      pCtx.beginPath();
+      pCtx.arc(cx + 26, groundY - 84 + breathe * 1.15, 19, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.beginPath();
+      pCtx.moveTo(cx + 14, groundY - 96 + breathe * 1.15);
+      pCtx.lineTo(cx + 12, groundY - 118 + breathe * 1.15);
+      pCtx.lineTo(cx + 25, groundY - 100 + breathe * 1.15);
+      pCtx.moveTo(cx + 28, groundY - 96 + breathe * 1.15);
+      pCtx.lineTo(cx + 34, groundY - 118 + breathe * 1.15);
+      pCtx.lineTo(cx + 39, groundY - 96 + breathe * 1.15);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#09090b';
+      pCtx.beginPath();
+      pCtx.ellipse(cx + 40, groundY - 77 + breathe * 1.15, 13, 8, 0, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.fillStyle = isHound ? '#f97316' : '#fde047';
+      pCtx.fillRect(cx + 22, groundY - 89 + breathe * 1.15, 6, 3);
+
+    } else {
+      const isGiant = archKey === 'hillgiant';
+      const isLizard = archKey === 'lizardman';
+      const skinLight = isLizard ? '#4ade80' : (archKey === 'orc' ? '#84cc16' : (isGiant ? '#d97706' : '#a8a29e'));
+      const skinDark = isLizard ? '#14532d' : (archKey === 'orc' ? '#1a2e05' : (isGiant ? '#451a03' : '#292524'));
+      const scale = isGiant ? 1.15 : 1.02;
+
+      pCtx.save();
+      pCtx.translate(cx, groundY);
+      pCtx.scale(scale, scale);
+
+      pCtx.fillStyle = '#1c1917';
+      pCtx.fillRect(-23, -52, 17, 52);
+      pCtx.fillRect(6, -52, 17, 52);
+
+      const muscleGrad = pCtx.createLinearGradient(-32, -110, 32, -50);
+      muscleGrad.addColorStop(0, skinLight);
+      muscleGrad.addColorStop(0.55, skinDark);
+      muscleGrad.addColorStop(1, '#09090b');
+      pCtx.fillStyle = muscleGrad;
+      pCtx.beginPath();
+      pCtx.moveTo(-32, -108 + breathe);
+      pCtx.lineTo(32, -108 + breathe);
+      pCtx.lineTo(25, -50 + breathe);
+      pCtx.lineTo(-25, -50 + breathe);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = rimLight;
+      pCtx.lineWidth = 1.3;
+      pCtx.stroke();
+
+      pCtx.fillStyle = '#292524';
+      pCtx.fillRect(-26, -64 + breathe, 52, 16);
+
+      pCtx.save();
+      pCtx.translate(34, -72 + breathe);
+      pCtx.rotate(0.22 + weaponMotion);
+      pCtx.fillStyle = '#451a03';
+      pCtx.beginPath();
+      pCtx.roundRect(-6.5, -70, 13, 80, 5);
+      pCtx.fill();
+      pCtx.strokeStyle = '#94a3b8';
+      pCtx.lineWidth = 1.5;
+      pCtx.stroke();
+      pCtx.restore();
+
+      pCtx.fillStyle = muscleGrad;
+      pCtx.beginPath();
+      pCtx.arc(0, -124 + breathe * 1.1, 17.5, 0, Math.PI * 2);
+      pCtx.fill();
+
+      pCtx.fillStyle = '#ef4444';
+      pCtx.fillRect(-8, -127 + breathe * 1.1, 5.5, 3);
+      pCtx.fillRect(2.5, -127 + breathe * 1.1, 5.5, 3);
+
+      pCtx.fillStyle = '#fef9c3';
+      pCtx.beginPath();
+      pCtx.moveTo(-9, -112 + breathe * 1.1);
+      pCtx.lineTo(-7, -121 + breathe * 1.1);
+      pCtx.lineTo(-5, -112 + breathe * 1.1);
+      pCtx.moveTo(5, -112 + breathe * 1.1);
+      pCtx.lineTo(7, -121 + breathe * 1.1);
+      pCtx.lineTo(9, -112 + breathe * 1.1);
+      pCtx.fill();
+
+      pCtx.restore();
+    }
+
+    pCtx.restore();
+
+    const vig = pCtx.createRadialGradient(cx, h * 0.48, w * 0.24, cx, h * 0.48, h * 0.66);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.62)');
+    pCtx.fillStyle = vig;
+    pCtx.fillRect(0, 0, w, h);
+
+    pCtx.strokeStyle = isWest ? 'rgba(251, 191, 36, 0.7)' : 'rgba(56, 189, 248, 0.7)';
+    pCtx.lineWidth = 3;
+    pCtx.strokeRect(1.5, 1.5, w - 3, h - 3);
+  }
+
+  function getPortraitSprite(team, archKey) {
+    const key = `${team}_${archKey}`;
+    if (portraitCache.has(key)) return portraitCache.get(key);
+
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = 60;
+    const innerR = 49;
+    const isWest = team === 'west';
+
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, outerR, 0, Math.PI * 2);
+    g.clip();
+
+    const bg = g.createRadialGradient(cx, cy - 10, 6, cx, cy, innerR);
+    if (archKey === 'pyromancer' || archKey === 'cultist' || archKey === 'hellhound') {
+      bg.addColorStop(0, isWest ? '#5b1919' : '#16385c');
+      bg.addColorStop(1, '#120f14');
+    } else if (archKey === 'archer' && isWest) {
+      bg.addColorStop(0, '#1f3b28');
+      bg.addColorStop(1, '#111714');
+    } else if (archKey === 'lizardman' || archKey === 'goblin') {
+      bg.addColorStop(0, '#1b3826');
+      bg.addColorStop(1, '#0f1612');
+    } else {
+      bg.addColorStop(0, isWest ? '#3b1c22' : '#1b2b44');
+      bg.addColorStop(1, '#12131a');
+    }
+    g.fillStyle = bg;
+    g.fillRect(0, 0, size, size);
+
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, innerR, 0, Math.PI * 2);
+    g.clip();
+
+    if (archKey === 'vanguard') {
+      const armorGrad = g.createLinearGradient(cx - 34, cy - 10, cx + 34, cy + 40);
+      armorGrad.addColorStop(0, '#cbd5e1');
+      armorGrad.addColorStop(0.5, '#64748b');
+      armorGrad.addColorStop(1, '#334155');
+      g.fillStyle = armorGrad;
+      g.beginPath();
+      g.ellipse(cx - 4, cy + 32, 34, 26, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 2.5;
+      g.stroke();
+
+      g.fillStyle = isWest ? '#dc2626' : '#2563eb';
+      g.beginPath();
+      g.arc(cx - 25, cy + 16, 5.5, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#94a3b8';
+      g.beginPath();
+      g.roundRect(cx - 17, cy - 32, 30, 34, [14, 14, 6, 6]);
+      g.fill();
+      g.strokeStyle = '#1e293b';
+      g.lineWidth = 2.2;
+      g.stroke();
+
+      g.fillStyle = '#cbd5e1';
+      g.fillRect(cx - 4, cy - 33, 4, 33);
+      g.fillStyle = '#0f172a';
+      g.fillRect(cx - 13, cy - 17, 22, 5);
+      g.fillRect(cx - 4, cy - 17, 4, 15);
+      g.fillStyle = isWest ? '#ff4d4d' : '#38bdf8';
+      g.fillRect(cx - 10, cy - 16, 5, 3);
+      g.fillRect(cx + 1, cy - 16, 5, 3);
+
+      g.save();
+      g.translate(cx + 18, cy + 20);
+      g.beginPath();
+      g.moveTo(-18, -20);
+      g.lineTo(18, -20);
+      g.lineTo(16, 6);
+      g.lineTo(0, 24);
+      g.lineTo(-16, 6);
+      g.closePath();
+      g.fillStyle = isWest ? '#7f1d1d' : '#1e3a8a';
+      g.fill();
+      g.lineWidth = 3.2;
+      g.strokeStyle = isWest ? '#d97706' : '#cbd5e1';
+      g.stroke();
+
+      g.fillStyle = isWest ? '#ef4444' : '#38bdf8';
+      g.beginPath();
+      g.arc(0, -6, 4, 0, Math.PI * 2);
+      g.ellipse(0, 4, 4.5, 7, -0.2, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+
+    } else if (archKey === 'halberdier') {
+      g.fillStyle = '#475569';
+      g.beginPath();
+      g.ellipse(cx - 4, cy + 32, 33, 25, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#94a3b8';
+      for (let sy = cy + 12; sy < cy + 44; sy += 6) {
+        for (let sx = cx - 22; sx <= cx + 12; sx += 7) {
+          g.beginPath();
+          g.arc(sx + ((sy % 12) ? 3 : 0), sy, 2.5, 0, Math.PI);
+          g.fill();
+        }
+      }
+
+      g.fillStyle = '#e2a882';
+      g.beginPath();
+      g.arc(cx - 5, cy - 10, 12, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#1e1b18';
+      g.fillRect(cx - 11, cy - 12, 4, 2.5);
+      g.fillRect(cx - 3, cy - 12, 4, 2.5);
+
+      g.fillStyle = '#94a3b8';
+      g.beginPath();
+      g.arc(cx - 5, cy - 15, 15, Math.PI * 0.92, Math.PI * 2.08);
+      g.lineTo(cx + 12, cy - 11);
+      g.lineTo(cx - 22, cy - 11);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#1e293b';
+      g.lineWidth = 2;
+      g.stroke();
+
+      g.strokeStyle = isWest ? '#991b1b' : '#78350f';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(cx - 6, cy + 42);
+      g.lineTo(cx + 28, cy - 32);
+      g.stroke();
+
+      g.fillStyle = isWest ? '#dc2626' : '#3b82f6';
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx + 18, cy - 16);
+      g.quadraticCurveTo(cx + 2, cy - 26, cx + 10, cy - 38);
+      g.lineTo(cx + 26, cy - 28);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      g.fillStyle = '#e2e8f0';
+      g.beginPath();
+      g.moveTo(cx + 24, cy - 26);
+      g.lineTo(cx + 34, cy - 42);
+      g.lineTo(cx + 31, cy - 21);
+      g.closePath();
+      g.fill();
+
+    } else if (archKey === 'rogue') {
+      g.fillStyle = '#1e293b';
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 34, 24, 0, Math.PI, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = isWest ? '#991b1b' : '#1d4ed8';
+      g.beginPath();
+      g.ellipse(cx, cy + 6, 22, 9, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#18181b';
+      g.beginPath();
+      g.moveTo(cx, cy - 37);
+      g.quadraticCurveTo(cx + 24, cy - 20, cx + 20, cy + 6);
+      g.lineTo(cx - 20, cy + 6);
+      g.quadraticCurveTo(cx - 24, cy - 20, cx, cy - 37);
+      g.fill();
+      g.strokeStyle = '#09090b';
+      g.lineWidth = 2;
+      g.stroke();
+
+      g.fillStyle = '#c69c7e';
+      g.fillRect(cx - 10, cy - 14, 20, 6);
+      g.fillStyle = '#ffffff';
+      g.fillRect(cx - 8, cy - 12, 5, 2.5);
+      g.fillRect(cx + 3, cy - 12, 5, 2.5);
+
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(cx - 14, cy + 16);
+      g.lineTo(cx - 32, cy + 38);
+      g.moveTo(cx + 14, cy + 16);
+      g.lineTo(cx + 32, cy + 38);
+      g.stroke();
+
+      g.strokeStyle = '#94a3b8';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(cx - 19, cy + 12);
+      g.lineTo(cx - 10, cy + 20);
+      g.moveTo(cx + 19, cy + 12);
+      g.lineTo(cx + 10, cy + 20);
+      g.stroke();
+
+    } else if (archKey === 'archer') {
+      g.fillStyle = '#78350f';
+      g.save();
+      g.translate(cx - 22, cy - 2);
+      g.rotate(-0.4);
+      g.fillRect(-5, -18, 10, 32);
+      g.fillStyle = isWest ? '#ef4444' : '#38bdf8';
+      g.fillRect(-6, -23, 4, 6);
+      g.fillRect(1, -24, 4, 6);
+      g.restore();
+
+      g.fillStyle = isWest ? '#166534' : '#1e3a8a';
+      g.beginPath();
+      g.ellipse(cx - 4, cy + 32, 30, 24, 0, Math.PI, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#ecc3a1';
+      g.beginPath();
+      g.arc(cx - 4, cy - 11, 12, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = isWest ? '#15803d' : '#334155';
+      g.beginPath();
+      g.arc(cx - 4, cy - 13, 15, Math.PI * 0.85, Math.PI * 2.15);
+      g.lineTo(cx + 11, cy + 2);
+      g.lineTo(cx - 19, cy + 2);
+      g.closePath();
+      g.fill();
+
+      g.strokeStyle = '#92400e';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(cx + 4, cy + 6, 30, -Math.PI * 0.42, Math.PI * 0.42);
+      g.stroke();
+
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(cx + 12, cy - 22);
+      g.lineTo(cx - 4, cy + 12);
+      g.lineTo(cx + 12, cy + 34);
+      g.stroke();
+
+      g.strokeStyle = '#d97706';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(cx - 6, cy + 12);
+      g.lineTo(cx + 38, cy + 2);
+      g.stroke();
+
+    } else if (archKey === 'pyromancer') {
+      g.fillStyle = isWest ? '#7f1d1d' : '#1e3a8a';
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 32, 25, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = isWest ? '#ef4444' : '#38bdf8';
+      g.lineWidth = 2.5;
+      g.stroke();
+
+      g.fillStyle = '#e2e8f0';
+      g.beginPath();
+      g.moveTo(cx - 9, cy - 4);
+      g.lineTo(cx + 9, cy - 4);
+      g.lineTo(cx, cy + 16);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#e5b898';
+      g.beginPath();
+      g.arc(cx, cy - 11, 10, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = isWest ? '#991b1b' : '#1d4ed8';
+      g.beginPath();
+      g.moveTo(cx, cy - 36);
+      g.lineTo(cx + 18, cy - 4);
+      g.lineTo(cx - 18, cy - 4);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = isWest ? '#fef08a' : '#7dd3fc';
+      g.fillRect(cx - 6, cy - 12, 4, 2.5);
+      g.fillRect(cx + 2, cy - 12, 4, 2.5);
+
+      const flameCore = isWest ? '#fef08a' : '#e0f2fe';
+      const flameOuter = isWest ? '#f97316' : '#0284c7';
+
+      const orbGrad = g.createRadialGradient(cx - 24, cy + 6, 2, cx - 24, cy + 6, 13);
+      orbGrad.addColorStop(0, flameCore);
+      orbGrad.addColorStop(0.6, flameOuter);
+      orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = orbGrad;
+      g.beginPath();
+      g.arc(cx - 24, cy + 6, 13, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = '#78350f';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(cx + 26, cy + 42);
+      pCtx && 0;
+      g.lineTo(cx + 26, cy - 14);
+      g.stroke();
+
+      const staffGrad = g.createRadialGradient(cx + 26, cy - 22, 2, cx + 26, cy - 22, 14);
+      staffGrad.addColorStop(0, flameCore);
+      staffGrad.addColorStop(0.6, flameOuter);
+      staffGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = staffGrad;
+      g.beginPath();
+      g.arc(cx + 26, cy - 22, 14, 0, Math.PI * 2);
+      g.fill();
+
+    } else if (archKey === 'skeleton') {
+      g.fillStyle = '#475569';
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 30, 22, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 2.5;
+      for (let ry = cy + 16; ry <= cy + 28; ry += 6) {
+        g.beginPath();
+        g.moveTo(cx - 12, ry);
+        g.lineTo(cx + 12, ry);
+        g.stroke();
+      }
+      g.fillStyle = '#e2e8f0';
+      g.beginPath();
+      g.arc(cx, cy - 12, 14, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(cx - 8, cy - 2, 16, 10);
+      g.fillStyle = '#09090b';
+      g.beginPath();
+      g.arc(cx - 5, cy - 13, 3.8, 0, Math.PI * 2);
+      g.arc(cx + 5, cy - 13, 3.8, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#38bdf8';
+      g.fillRect(cx - 6, cy - 14, 2, 2);
+      g.fillRect(cx + 4, cy - 14, 2, 2);
+
+    } else if (archKey === 'direwolf' || archKey === 'hellhound') {
+      const isHound = archKey === 'hellhound';
+      g.fillStyle = isHound ? '#7f1d1d' : '#3f3f46';
+      g.beginPath();
+      g.ellipse(cx, cy + 24, 34, 24, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(cx - 18, cy - 12);
+      g.lineTo(cx - 24, cy - 36);
+      g.lineTo(cx - 6, cy - 22);
+      g.moveTo(cx + 18, cy - 12);
+      g.lineTo(cx + 24, cy - 36);
+      g.lineTo(cx + 6, cy - 22);
+      g.fill();
+      g.fillStyle = isHound ? '#991b1b' : '#52525b';
+      g.beginPath();
+      g.arc(cx, cy - 6, 19, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#27272a';
+      g.beginPath();
+      g.ellipse(cx, cy + 4, 11, 9, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = isHound ? '#fb923c' : '#facc15';
+      g.fillRect(cx - 10, cy - 12, 6, 3);
+      g.fillRect(cx + 4, cy - 12, 6, 3);
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(cx - 6, cy + 8);
+      g.lineTo(cx - 4, cy + 15);
+      g.lineTo(cx - 2, cy + 8);
+      g.moveTo(cx + 2, cy + 8);
+      g.lineTo(cx + 4, cy + 15);
+      g.lineTo(cx + 6, cy + 8);
+      g.fill();
+
+    } else if (archKey === 'kobold' || archKey === 'lizardman') {
+      const scaleMain = archKey === 'kobold' ? '#b45309' : '#15803d';
+      const scaleLight = archKey === 'kobold' ? '#f59e0b' : '#4ade80';
+      g.fillStyle = scaleMain;
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 32, 24, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(cx - 10, cy - 18);
+      g.lineTo(cx - 20, cy - 34);
+      g.lineTo(cx - 3, cy - 22);
+      g.moveTo(cx + 10, cy - 18);
+      g.lineTo(cx + 20, cy - 34);
+      g.lineTo(cx + 3, cy - 22);
+      g.fill();
+      g.beginPath();
+      g.ellipse(cx, cy - 6, 17, 15, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = scaleLight;
+      g.beginPath();
+      g.ellipse(cx, cy + 1, 11, 7, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fef08a';
+      g.fillRect(cx - 9, cy - 11, 5, 3);
+      g.fillRect(cx + 4, cy - 11, 5, 3);
+
+    } else if (archKey === 'goblin' || archKey === 'orc') {
+      const skin = archKey === 'goblin' ? '#65a30d' : '#3f6212';
+      g.fillStyle = '#292524';
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 34, 25, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = skin;
+      g.beginPath();
+      g.moveTo(cx - 14, cy - 10);
+      g.lineTo(cx - 32, cy - 16);
+      g.lineTo(cx - 14, cy - 2);
+      g.moveTo(cx + 14, cy - 10);
+      g.lineTo(cx + 32, cy - 16);
+      g.lineTo(cx + 14, cy - 2);
+      g.fill();
+      g.beginPath();
+      g.arc(cx, cy - 8, archKey === 'orc' ? 18 : 15, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ef4444';
+      g.fillRect(cx - 9, cy - 13, 5, 3);
+      g.fillRect(cx + 4, cy - 13, 5, 3);
+      g.fillStyle = '#fef9c3';
+      g.beginPath();
+      g.moveTo(cx - 8, cy + 4);
+      g.lineTo(cx - 6, cy - 3);
+      g.lineTo(cx - 4, cy + 4);
+      g.moveTo(cx + 4, cy + 4);
+      g.lineTo(cx + 6, cy - 3);
+      g.lineTo(cx + 8, cy + 4);
+      g.fill();
+
+    } else if (archKey === 'ogre' || archKey === 'hillgiant') {
+      const skin = archKey === 'ogre' ? '#78716c' : '#9a6b4c';
+      g.fillStyle = '#44403c';
+      g.beginPath();
+      g.ellipse(cx, cy + 34, 38, 28, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = skin;
+      g.beginPath();
+      g.arc(cx, cy - 6, 22, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#292524';
+      g.fillRect(cx - 14, cy - 16, 28, 5);
+      g.fillStyle = '#fbbf24';
+      g.fillRect(cx - 10, cy - 11, 5, 3.5);
+      g.fillRect(cx + 5, cy - 11, 5, 3.5);
+      g.fillStyle = '#f5f5f4';
+      g.beginPath();
+      g.moveTo(cx - 10, cy + 8);
+      g.lineTo(cx - 8, cy);
+      g.lineTo(cx - 5, cy + 8);
+      g.moveTo(cx + 5, cy + 8);
+      g.lineTo(cx + 8, cy);
+      g.lineTo(cx + 10, cy + 8);
+      g.fill();
+
+    } else if (archKey === 'cultist') {
+      g.fillStyle = '#312e81';
+      g.beginPath();
+      g.moveTo(cx, cy - 38);
+      g.lineTo(cx + 26, cy + 28);
+      g.lineTo(cx - 26, cy + 28);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#09090b';
+      g.beginPath();
+      g.arc(cx, cy - 8, 13, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#38bdf8';
+      g.fillRect(cx - 7, cy - 11, 5, 3);
+      g.fillRect(cx + 2, cy - 11, 5, 3);
+      const nova = g.createRadialGradient(cx, cy + 16, 2, cx, cy + 16, 16);
+      nova.addColorStop(0, '#e0f2fe');
+      nova.addColorStop(0.5, '#6366f1');
+      nova.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = nova;
+      g.beginPath();
+      g.arc(cx, cy + 16, 16, 0, Math.PI * 2);
+      g.fill();
+
+    } else if (archKey === 'bandit') {
+      g.fillStyle = '#44403c';
+      g.beginPath();
+      g.ellipse(cx, cy + 32, 32, 24, 0, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#d6a27e';
+      g.beginPath();
+      g.arc(cx, cy - 10, 13, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#1e3a8a';
+      g.fillRect(cx - 12, cy - 6, 24, 11);
+      g.fillStyle = '#1c1917';
+      g.beginPath();
+      g.arc(cx, cy - 15, 14, Math.PI, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#f8fafc';
+      g.fillRect(cx - 8, cy - 12, 4, 2.5);
+      g.fillRect(cx + 4, cy - 12, 4, 2.5);
+    }
+
+    g.restore();
+
+    const ringMidR = (outerR + innerR) / 2;
+    const ringWidth = outerR - innerR;
+    g.beginPath();
+    g.arc(cx, cy, ringMidR, 0, Math.PI * 2);
+    g.strokeStyle = isWest ? '#991b1b' : '#1e3a8a';
+    g.lineWidth = ringWidth;
+    g.stroke();
+
+    g.beginPath();
+    g.arc(cx, cy, outerR - 1, 0, Math.PI * 2);
+    g.strokeStyle = isWest ? '#f59e0b' : '#cbd5e1';
+    g.lineWidth = 2.6;
+    g.stroke();
+
+    g.beginPath();
+    g.arc(cx, cy, innerR, 0, Math.PI * 2);
+    g.strokeStyle = isWest ? '#fbbf24' : '#e2e8f0';
+    g.lineWidth = 2.2;
+    g.stroke();
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI / 4) * i;
+      const gx = cx + Math.cos(ang) * ringMidR;
+      const gy = cy + Math.sin(ang) * ringMidR;
+      g.save();
+      g.translate(gx, gy);
+      g.rotate(ang);
+      g.beginPath();
+      g.moveTo(4.2, 0);
+      g.lineTo(0, 3.4);
+      g.lineTo(-4.2, 0);
+      g.lineTo(0, -3.4);
+      g.closePath();
+      g.fillStyle = isWest ? '#ef4444' : '#38bdf8';
+      g.fill();
+      g.strokeStyle = isWest ? '#fef08a' : '#f8fafc';
+      g.lineWidth = 1;
+      g.stroke();
+      g.restore();
+    }
+
+    g.restore();
+    portraitCache.set(key, c);
+    return c;
+  }
+
+  // --- 13. ARENA BACKGROUND & HEX TILE RENDERER ---
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = WIDTH;
+  bgCanvas.height = HEIGHT;
+  const bgCtx = bgCanvas.getContext('2d');
+
+  function mulberry32(seed) {
+    return function () {
+      let t = (seed += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildArenaBackground() {
+    const rand = mulberry32(42077);
+
+    const baseGrad = bgCtx.createRadialGradient(
+      WIDTH * 0.5, HEIGHT * 0.5, 60,
+      WIDTH * 0.5, HEIGHT * 0.5, 740
+    );
+    baseGrad.addColorStop(0, '#a38057');
+    baseGrad.addColorStop(0.55, '#8a6944');
+    baseGrad.addColorStop(0.88, '#694e31');
+    baseGrad.addColorStop(1, '#473420');
+    bgCtx.fillStyle = baseGrad;
+    bgCtx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * WIDTH;
+      const y = rand() * HEIGHT;
+      const rx = 18 + rand() * 65;
+      const ry = 12 + rand() * 42;
+      const rot = rand() * Math.PI;
+      const isLight = rand() > 0.48;
+
+      bgCtx.save();
+      bgCtx.translate(x, y);
+      bgCtx.rotate(rot);
+      bgCtx.beginPath();
+      bgCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      bgCtx.fillStyle = isLight
+        ? `rgba(196, 160, 114, ${0.03 + rand() * 0.045})`
+        : `rgba(52, 36, 20, ${0.04 + rand() * 0.055})`;
+      bgCtx.fill();
+      bgCtx.restore();
+    }
+
+    for (let i = 0; i < 3600; i++) {
+      const x = rand() * WIDTH;
+      const y = rand() * HEIGHT;
+      const sz = 0.8 + rand() * 1.9;
+      bgCtx.fillStyle = rand() > 0.5
+        ? `rgba(232, 204, 164, ${0.07 + rand() * 0.1})`
+        : `rgba(38, 25, 14, ${0.1 + rand() * 0.15})`;
+      bgCtx.fillRect(x, y, sz, sz);
+    }
+
+    bgCtx.save();
+    bgCtx.strokeStyle = 'rgba(222, 188, 138, 0.16)';
+    bgCtx.lineWidth = 3;
+    bgCtx.beginPath();
+    bgCtx.arc(WIDTH * 0.5, HEIGHT * 0.5, 132, 0, Math.PI * 2);
+    bgCtx.stroke();
+
+    bgCtx.strokeStyle = 'rgba(46, 31, 17, 0.24)';
+    bgCtx.lineWidth = 1.5;
+    bgCtx.beginPath();
+    bgCtx.arc(WIDTH * 0.5, HEIGHT * 0.5, 124, 0, Math.PI * 2);
+    bgCtx.stroke();
+    bgCtx.restore();
+
+    const wallThick = 34;
+    bgCtx.save();
+    bgCtx.fillStyle = '#29221c';
+    bgCtx.fillRect(0, 0, WIDTH, wallThick);
+    bgCtx.fillRect(0, HEIGHT - wallThick, WIDTH, wallThick);
+    bgCtx.fillRect(0, 0, wallThick, HEIGHT);
+    bgCtx.fillRect(WIDTH - wallThick, 0, wallThick, HEIGHT);
+
+    bgCtx.strokeStyle = '#685239';
+    bgCtx.lineWidth = 2;
+    bgCtx.strokeRect(wallThick, wallThick, WIDTH - wallThick * 2, HEIGHT - wallThick * 2);
+
+    bgCtx.fillStyle = '#1c1713';
+    bgCtx.beginPath();
+    bgCtx.roundRect(70, 4, WIDTH - 140, 26, 6);
+    bgCtx.fill();
+    bgCtx.strokeStyle = 'rgba(217, 167, 96, 0.45)';
+    bgCtx.lineWidth = 1;
+    bgCtx.stroke();
+    bgCtx.restore();
+  }
+
+  function traceHexPath(ctx, vertices) {
+    ctx.beginPath();
+    ctx.moveTo(vertices[0].x, vertices[0].y);
+    for (let i = 1; i < vertices.length; i++) {
+      ctx.lineTo(vertices[i].x, vertices[i].y);
+    }
+    ctx.closePath();
+  }
+
+  function renderHexTile(ctx, hex, time) {
+    const mode = opacityModes[opacityModeIndex];
+    const isHovered = hoveredHex && hoveredHex.key === hex.key;
+    const isReachable = reachableHexKeys.has(hex.key);
+    const isTargetable = targetableHexKeys.has(hex.key);
+    const isSplash = splashPreviewKeys.has(hex.key);
+
+    ctx.save();
+    traceHexPath(ctx, hex.vertices);
+
+    if (hex.type === 'W') {
+      ctx.fillStyle = 'rgba(34, 28, 23, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#5c4936';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (hex.type === 'S1') {
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.14)';
+      ctx.fill();
+    } else if (hex.type === 'S2') {
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.14)';
+      ctx.fill();
+    } else {
+      ctx.fillStyle = `rgba(255, 236, 200, ${mode.innerAlpha})`;
+      ctx.fill();
+    }
+
+    if (isReachable) {
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.24)';
+      ctx.fill();
+    }
+    if (isTargetable) {
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.28)';
+      ctx.fill();
+    }
+    if (isSplash) {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.36)';
+      ctx.fill();
+    }
+    if (isHovered) {
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = isTargetable
+      ? 'rgba(248, 113, 113, 0.85)'
+      : isReachable
+        ? 'rgba(52, 211, 153, 0.75)'
+        : isHovered
+          ? 'rgba(253, 224, 71, 0.85)'
+          : `rgba(42, 28, 16, ${mode.strokeAlpha})`;
+    ctx.lineWidth = isTargetable || isReachable || isHovered ? 2.2 : 1.25;
+    ctx.stroke();
+
+    if (hex.type === 'P') {
+      ctx.beginPath();
+      ctx.arc(hex.x + 3, hex.y + 4, 25, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fill();
+
+      const pGrad = ctx.createRadialGradient(hex.x - 6, hex.y - 6, 4, hex.x, hex.y, 26);
+      pGrad.addColorStop(0, '#a8a29e');
+      pGrad.addColorStop(0.65, '#57534e');
+      pGrad.addColorStop(1, '#292524');
+      ctx.beginPath();
+      ctx.arc(hex.x, hex.y, 24, 0, Math.PI * 2);
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#d6d3d1';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    if (hex.type === 'H') {
+      const flicker = Math.sin(time * 0.012 + hex.row) * 2.5;
+      const glow = ctx.createRadialGradient(hex.x, hex.y, 4, hex.x, hex.y, 34 + flicker);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      glow.addColorStop(0.45, 'rgba(249, 115, 22, 0.55)');
+      glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(hex.x, hex.y, 34 + flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(hex.x, hex.y, 17, 0, Math.PI * 2);
+      ctx.fillStyle = '#292524';
+      ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(hex.x, hex.y, 10 + flicker * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+    }
+
+    if (showCoords) {
+      ctx.font = '600 10px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255, 248, 230, 0.72)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`${hex.col},${hex.row}`, hex.x, hex.y + HEX_H * 0.44);
+    }
+
+    ctx.restore();
+  }
+
+  // --- 14. HEX MATH, NEIGHBORS, MULTI-HEX FOOTPRINTS & LINE OF SIGHT ---
+  let units = [];
+
+  function offsetToCube(col, row) {
+    const x = col;
+    const z = row - (col - (col & 1)) / 2;
+    const y = -x - z;
+    return { x, y, z };
+  }
+
+  function cubeDistance(a, b) {
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
+  }
+
+  function hexDistance(col1, row1, col2, row2) {
+    return cubeDistance(offsetToCube(col1, row1), offsetToCube(col2, row2));
+  }
+
+  function getNeighbors(col, row) {
+    const isOdd = col % 2 === 1;
+    const dirs = isOdd
+      ? [[+1, 0], [+1, +1], [0, +1], [-1, +1], [-1, 0], [0, -1]]
+      : [[+1, -1], [+1, 0], [0, +1], [-1, 0], [-1, -1], [0, -1]];
+    const res = [];
+    for (const [dc, dr] of dirs) {
+      const h = hexMap.get(`${col + dc},${row + dr}`);
+      if (h) res.push(h);
+    }
+    return res;
+  }
+
+  function getUnitOccupiedHexes(unit, anchorCol = unit.col, anchorRow = unit.row) {
+    const anchor = hexMap.get(`${anchorCol},${anchorRow}`);
+    if (!anchor) return [];
+    if ((unit.hexSize || 1) === 3) {
+      const isOdd = anchorCol % 2 === 1;
+      const extraOffsets = isOdd
+        ? [[0, -1], [-1, 0]]
+        : [[0, -1], [-1, -1]];
+      const cells = [anchor];
+      for (const [dc, dr] of extraOffsets) {
+        const h = hexMap.get(`${anchorCol + dc},${anchorRow + dr}`);
+        if (h) cells.push(h);
+      }
+      return cells;
+    }
+    return [anchor];
+  }
+
+  function getUnitCenterCoords(unit, anchorCol = unit.col, anchorRow = unit.row) {
+    const cells = getUnitOccupiedHexes(unit, anchorCol, anchorRow);
+    if (cells.length === 0) return hexCenter(anchorCol, anchorRow);
+    const sx = cells.reduce((acc, h) => acc + h.x, 0);
+    const sy = cells.reduce((acc, h) => acc + h.y, 0);
+    return { x: sx / cells.length, y: sy / cells.length };
+  }
+
+  function findLivingUnitAt(col, row, ignoreUnitId = null) {
+    return units.find(u => {
+      if (u.hp <= 0 || u.id === ignoreUnitId) return false;
+      return getUnitOccupiedHexes(u).some(h => h.col === col && h.row === row);
+    });
+  }
+
+  function unitDistanceToHex(unit, targetCol, targetRow) {
+    const cells = getUnitOccupiedHexes(unit);
+    let minD = Infinity;
+    for (const c of cells) {
+      const d = hexDistance(c.col, c.row, targetCol, targetRow);
+      if (d < minD) minD = d;
+    }
+    return minD;
+  }
+
+  function pointInHex(px, py, hex) {
+    const dx = Math.abs(px - hex.x);
+    const dy = Math.abs(py - hex.y);
+    if (dx > HEX_R || dy > HEX_H / 2) return false;
+    let inside = false;
+    const v = hex.vertices;
+    for (let i = 0, j = 5; i < 6; j = i++) {
+      const xi = v[i].x, yi = v[i].y;
+      const xj = v[j].x, yj = v[j].y;
+      const intersect = ((yi > py) !== (yj > py)) &&
+        (px < (xj - xi) * (py - yi) / (yj - yi + 0.00001) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function hasLineOfSight(hexA, hexB) {
+    const dist = hexDistance(hexA.col, hexA.row, hexB.col, hexB.row);
+    if (dist <= 1) return true;
+    const steps = dist * 6;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = hexA.x + (hexB.x - hexA.x) * t + 0.01;
+      const sy = hexA.y + (hexB.y - hexA.y) * t + 0.01;
+      for (const h of hexList) {
+        if (h.key === hexA.key || h.key === hexB.key) continue;
+        if (h.blocksLoS && pointInHex(sx, sy, h)) return false;
+      }
+    }
+    return true;
+  }
+
+  function canUnitOccupyAnchor(unit, anchorCol, anchorRow) {
+    const cells = getUnitOccupiedHexes(unit, anchorCol, anchorRow);
+    if ((unit.hexSize || 1) === 3 && cells.length < 3) return false;
+    for (const c of cells) {
+      if (!c.walkable) return false;
+      if (findLivingUnitAt(c.col, c.row, unit.id)) return false;
+    }
+    return true;
+  }
+
+  function isAnchorInEnemyZOC(unit, anchorCol, anchorRow) {
+    const cells = getUnitOccupiedHexes(unit, anchorCol, anchorRow);
+    for (const c of cells) {
+      for (const n of getNeighbors(c.col, c.row)) {
+        const occ = findLivingUnitAt(n.col, n.row, unit.id);
+        if (occ && occ.team !== unit.team && occ.zoc) return true;
+      }
+    }
+    return false;
+  }
+
+  function isUnitAdjacentToBrazier(unit, anchorCol = unit.col, anchorRow = unit.row) {
+    const cells = getUnitOccupiedHexes(unit, anchorCol, anchorRow);
+    return cells.some(c => getNeighbors(c.col, c.row).some(n => n.type === 'H'));
+  }
+
+  function computeReachableHexes(unit) {
+    const effectiveMov = Math.max(0, unit.mov - (unit.pinnedPenalty || 0));
+    const reachable = new Set();
+    if (effectiveMov <= 0 || unit.hasMoved) return reachable;
+
+    const visitedDist = new Map();
+    visitedDist.set(`${unit.col},${unit.row}`, 0);
+    const queue = [{ col: unit.col, row: unit.row, dist: 0, lockedByZoc: false }];
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      if (curr.lockedByZoc || curr.dist >= effectiveMov) continue;
+
+      for (const next of getNeighbors(curr.col, curr.row)) {
+        if (!canUnitOccupyAnchor(unit, next.col, next.row)) continue;
+        const nextDist = curr.dist + 1;
+        if (visitedDist.has(next.key) && visitedDist.get(next.key) <= nextDist) continue;
+
+        visitedDist.set(next.key, nextDist);
+        reachable.add(next.key);
+
+        const entersZoc = isAnchorInEnemyZOC(unit, next.col, next.row);
+        queue.push({ col: next.col, row: next.row, dist: nextDist, lockedByZoc: entersZoc });
+      }
+    }
+    return reachable;
+  }
+
+  function computeTargetableHexes(unit) {
+    const targets = new Set();
+    if (!unit || unit.hp <= 0 || unit.hasActed) return targets;
+
+    const isAbility = actionMode === 'ability' && unit.abilityCd === 0;
+    const range = isAbility ? unit.ability.range : unit.rng;
+    const originCells = getUnitOccupiedHexes(unit);
+
+    if (isAbility && unit.ability.id === 'fireball') {
+      for (const h of hexList) {
+        if (h.type === 'W' || h.type === 'P') continue;
+        const inRange = originCells.some(oc => {
+          const d = hexDistance(oc.col, oc.row, h.col, h.row);
+          return d >= 1 && d <= range && hasLineOfSight(oc, h);
+        });
+        if (inRange) targets.add(h.key);
+      }
+      return targets;
+    }
+
+    for (const enemy of units) {
+      if (enemy.hp <= 0 || enemy.team === unit.team) continue;
+      const enemyCells = getUnitOccupiedHexes(enemy);
+      for (const ec of enemyCells) {
+        const canHit = originCells.some(oc => {
+          const d = hexDistance(oc.col, oc.row, ec.col, ec.row);
+          return d >= 1 && d <= range && hasLineOfSight(oc, ec);
+        });
+        if (canHit) targets.add(ec.key);
+      }
+    }
+    return targets;
+  }
+
+  // --- 15. COMBAT LOGGING, DAMAGE, KNOCKBACK & SIGNATURE ABILITIES ---
+  function logEvent(htmlMsg) {
+    const logEl = document.getElementById('combatLog');
+    if (!logEl) return;
+    const entry = document.createElement('div');
+    entry.className = 'border-l-2 border-amber-600/60 pl-2 py-0.5 leading-snug';
+    entry.innerHTML = htmlMsg;
+    logEl.prepend(entry);
+  }
+
+  function spawnFloatingText(x, y, text, color = '#fde047', scale = 1) {
+    floatingTexts.push({ x, y: y - 16, text, color, alpha: 1.0, vy: -0.75, scale });
+  }
+
+  function triggerHitFlash(unitId, color = 'rgba(248, 113, 113, 0.75)') {
+    hitFlashes.push({ unitId, alpha: 0.9, color });
+  }
+
+  function hasAllyAdjacentToUnit(targetUnit, attackerTeam, ignoreUnitId = null) {
+    const targetCells = getUnitOccupiedHexes(targetUnit);
+    for (const tc of targetCells) {
+      for (const n of getNeighbors(tc.col, tc.row)) {
+        const ally = findLivingUnitAt(n.col, n.row, ignoreUnitId);
+        if (ally && ally.team === attackerTeam) return true;
+      }
+    }
+    return false;
+  }
+
+  function calculateDamage(attacker, target, mult = 1.0, damageType = 'physical') {
+    const isCrit = Math.random() < attacker.crit;
+    const critMult = isCrit ? 1.5 : 1.0;
+    const isPackFlanker = ['rogue', 'direwolf', 'hellhound', 'kobold', 'goblin'].includes(attacker.archKey);
+    let isBackstab = false;
+    let backstabBonus = 1.0;
+
+    if (isPackFlanker && hasAllyAdjacentToUnit(target, attacker.team, attacker.id)) {
+      backstabBonus = 1.5;
+      isBackstab = true;
+    }
+
+    const raw = attacker.atk * mult * backstabBonus;
+    const mitigated = damageType === 'magical' ? raw * (1 - target.res) : raw - target.def;
+    const finalDamage = Math.max(1, Math.round(mitigated * critMult));
+    return { damage: finalDamage, isCrit, isBackstab };
+  }
+
+  function applyDamageToUnit(target, amount, labelColor = '#f87171', prefixText = '', attackerId = null) {
+    target.hp = Math.max(0, target.hp - amount);
+    matchTotalDamage += amount;
+    if (attackerId) {
+      unitDamageDealt[attackerId] = (unitDamageDealt[attackerId] || 0) + amount;
+    }
+
+    const center = getUnitCenterCoords(target);
+    spawnFloatingText(center.x, center.y, `${prefixText}-${amount} HP`, labelColor, prefixText.includes('CRIT') ? 1.18 : 1.0);
+    triggerHitFlash(target.id, labelColor === '#fb923c' ? 'rgba(251, 146, 60, 0.85)' : 'rgba(248, 113, 113, 0.8)');
+
+    if (target.hp === 0) {
+      if (attackerId) {
+        unitKills[attackerId] = (unitKills[attackerId] || 0) + 1;
+      }
+      logEvent(`<span class="text-rose-400 font-semibold">💀 ${target.name}</span> has fallen in the Pit!`);
+    }
+  }
+
+  function performKnockback(attacker, target) {
+    if ((target.hexSize || 1) > 1) {
+      logEvent(`<span class="text-amber-200">${target.name}</span> is too massive to be knocked back!`);
+      return;
+    }
+
+    const aCenter = getUnitCenterCoords(attacker);
+    const tCenter = getUnitCenterCoords(target);
+    const pushTargetX = tCenter.x + (tCenter.x - aCenter.x);
+    const pushTargetY = tCenter.y + (tCenter.y - aCenter.y);
+
+    const neighbors = getNeighbors(target.col, target.row);
+    let bestHex = null;
+    let bestDist = Infinity;
+    for (const n of neighbors) {
+      if (n.col === attacker.col && n.row === attacker.row) continue;
+      const d = Math.hypot(n.x - pushTargetX, n.y - pushTargetY);
+      if (d < bestDist) {
+        bestDist = d;
+        bestHex = n;
+      }
+    }
+    if (!bestHex) return;
+
+    if (bestHex.type === 'P' || bestHex.type === 'W') {
+      applyDamageToUnit(target, 8, '#e2e8f0', 'SLAM! ', attacker.id);
+      logEvent(`<span class="text-amber-200">${target.name}</span> slammed into stone for <strong class="text-stone-200">8 collision DMG</strong>!`);
+      return;
+    }
+    if (bestHex.type === 'H') {
+      applyDamageToUnit(target, 10, '#fb923c', 'BURN! ', attacker.id);
+      logEvent(`<span class="text-amber-200">${target.name}</span> was shoved into a Fire Brazier for <strong class="text-orange-400">10 Burn DMG</strong>!`);
+      return;
+    }
+    const blocker = findLivingUnitAt(bestHex.col, bestHex.row, target.id);
+    if (blocker) {
+      applyDamageToUnit(target, 5, '#e2e8f0', 'BUMP! ', attacker.id);
+      logEvent(`<span class="text-amber-200">${target.name}</span> collided with ${blocker.name} for <strong>5 DMG</strong>!`);
+      return;
+    }
+
+    target.col = bestHex.col;
+    target.row = bestHex.row;
+    const newPos = getUnitCenterCoords(target);
+    target.targetX = newPos.x;
+    target.targetY = newPos.y;
+    logEvent(`<span class="text-amber-200">${target.name}</span> was knocked back to (${bestHex.col}, ${bestHex.row})!`);
+
+    if (isUnitAdjacentToBrazier(target) && target.hp > 0) {
+      applyDamageToUnit(target, 10, '#fb923c', 'BURN! ', attacker.id);
+      logEvent(`<span class="text-orange-300">${target.name}</span> was knocked beside a Fire Brazier for <strong class="text-orange-400">10 Burn DMG</strong>!`);
+    }
+  }
+
+  function executeAttackOnHex(attacker, targetHex) {
+    const aCenter = getUnitCenterCoords(attacker);
+    const useAbility = actionMode === 'ability' && attacker.abilityCd === 0;
+
+    if (unitDistanceToHex(attacker, targetHex.col, targetHex.row) > 1 || (useAbility && attacker.ability.id === 'fireball')) {
+      projectiles.push({
+        x1: aCenter.x,
+        y1: aCenter.y,
+        x2: targetHex.x,
+        y2: targetHex.y,
+        progress: 0,
+        color: attacker.damageType === 'magical' ? '#fb923c' : '#fde047',
+        radius: useAbility && attacker.ability.id === 'fireball' ? 9 : 4
+      });
+    }
+
+    if (!useAbility) {
+      const target = findLivingUnitAt(targetHex.col, targetHex.row);
+      if (!target || target.team === attacker.team) return;
+
+      const { damage, isCrit, isBackstab } = calculateDamage(attacker, target, 1.0, attacker.damageType);
+      const tag = `${isBackstab ? 'FLANK! ' : ''}${isCrit ? 'CRIT! ' : ''}`;
+      applyDamageToUnit(target, damage, isCrit ? '#fde047' : '#f87171', tag, attacker.id);
+      logEvent(
+        `<span class="font-semibold text-amber-200">${attacker.name}</span> struck <span class="font-semibold text-stone-100">${target.name}</span> for <strong class="text-rose-400">${damage} DMG</strong>${isBackstab ? ' <span class="text-purple-300">(Flank +50%)</span>' : ''}${isCrit ? ' <span class="text-yellow-300">(CRIT!)</span>' : ''}.`
+      );
+    } else {
+      const ab = attacker.ability;
+      attacker.abilityCd = ab.cooldown;
+
+      if (ab.id === 'shield_bash') {
+        const target = findLivingUnitAt(targetHex.col, targetHex.row);
+        if (!target || target.team === attacker.team) return;
+        const { damage, isCrit } = calculateDamage(attacker, target, ab.damageMult, 'physical');
+        applyDamageToUnit(target, damage, '#fbbf24', isCrit ? 'CRIT SLAM! ' : 'SLAM! ', attacker.id);
+        logEvent(`<span class="font-semibold text-amber-200">${attacker.name}</span> used <strong>${ab.name}</strong> on ${target.name} for <strong class="text-amber-300">${damage} DMG</strong>!`);
+        if (target.hp > 0) performKnockback(attacker, target);
+      } else if (ab.id === 'sweeping_strike') {
+        const targetNeighbors = getNeighbors(targetHex.col, targetHex.row);
+        const flankCandidates = targetNeighbors
+          .filter(h => !(h.col === attacker.col && h.row === attacker.row))
+          .sort((a, b) => Math.hypot(a.x - aCenter.x, a.y - aCenter.y) - Math.hypot(b.x - aCenter.x, b.y - aCenter.y))
+          .slice(0, 2);
+
+        const affectedHexes = [targetHex, ...flankCandidates];
+        const hitUnits = new Set();
+        for (const h of affectedHexes) {
+          const victim = findLivingUnitAt(h.col, h.row);
+          if (victim && victim.team !== attacker.team && !hitUnits.has(victim.id)) {
+            hitUnits.add(victim.id);
+            const { damage, isCrit } = calculateDamage(attacker, victim, ab.damageMult, 'physical');
+            applyDamageToUnit(victim, damage, '#fbbf24', isCrit ? 'CRIT CLEAVE! ' : 'CLEAVE! ', attacker.id);
+          }
+        }
+        logEvent(`<span class="font-semibold text-amber-200">${attacker.name}</span> unleashed <strong>${ab.name}</strong>, hitting <strong>${hitUnits.size}</strong> enem${hitUnits.size === 1 ? 'y' : 'ies'}!`);
+      } else if (ab.id === 'shadow_lunge') {
+        const target = findLivingUnitAt(targetHex.col, targetHex.row);
+        if (!target || target.team === attacker.team) return;
+        const { damage, isCrit, isBackstab } = calculateDamage(attacker, target, ab.damageMult, ab.damageType || 'physical');
+        applyDamageToUnit(target, damage, '#c084fc', `${isBackstab ? 'BACKSTAB ' : ''}${isCrit ? 'CRIT! ' : ''}`, attacker.id);
+        logEvent(`<span class="font-semibold text-amber-200">${attacker.name}</span> executed <strong>${ab.name}</strong> on ${target.name} for <strong class="text-purple-300">${damage} DMG</strong>!`);
+      } else if (ab.id === 'pinning_shot') {
+        const target = findLivingUnitAt(targetHex.col, targetHex.row);
+        if (!target || target.team === attacker.team) return;
+        const { damage, isCrit } = calculateDamage(attacker, target, ab.damageMult, 'physical');
+        target.pinnedPenalty = 2;
+        applyDamageToUnit(target, damage, '#38bdf8', isCrit ? 'CRIT PIN! ' : 'PINNED! ', attacker.id);
+        logEvent(`<span class="font-semibold text-amber-200">${attacker.name}</span> hit ${target.name} with <strong>${ab.name}</strong> for <strong>${damage} DMG</strong> (<span class="text-sky-300">-2 MOV next turn</span>)!`);
+      } else if (ab.id === 'fireball') {
+        const blastHexes = [targetHex, ...getNeighbors(targetHex.col, targetHex.row)];
+        const hitUnits = new Set();
+        for (const h of blastHexes) {
+          spawnFloatingText(h.x, h.y + 8, '🔥', '#fb923c', 0.9);
+          const victim = findLivingUnitAt(h.col, h.row);
+          if (victim && victim.team !== attacker.team && !hitUnits.has(victim.id)) {
+            hitUnits.add(victim.id);
+            const { damage, isCrit } = calculateDamage(attacker, victim, ab.damageMult, 'magical');
+            applyDamageToUnit(victim, damage, '#fb923c', isCrit ? 'CRIT BLAST! ' : 'BLAST! ', attacker.id);
+          }
+        }
+        logEvent(`<span class="font-semibold text-amber-200">${attacker.name}</span> detonated <strong>${ab.name}</strong> at (${targetHex.col},${targetHex.row}), scorching <strong>${hitUnits.size}</strong> enem${hitUnits.size === 1 ? 'y' : 'ies'}!`);
+      }
+    }
+
+    attacker.hasActed = true;
+    actionMode = 'basic';
+    refreshOverlaysAndUI();
+    checkVictoryCondition();
+  }
+
+  // --- 16. TACTICAL EAST AI CONTROLLER ---
+  function runEastAiTurn(aiUnit) {
+    if (!aiUnit || aiUnit.hp <= 0 || aiUnit.team !== 'east' || matchCompleted) return;
+
+    const moveHexes = Array.from(computeReachableHexes(aiUnit)).map(k => hexMap.get(k)).filter(Boolean);
+
+    let bestMove = null;
+    let bestScore = -Infinity;
+    const candidates = [hexMap.get(`${aiUnit.col},${aiUnit.row}`), ...moveHexes];
+
+    for (const h of candidates) {
+      let score = 0;
+      const enemies = units.filter(u => u.team === 'west' && u.hp > 0);
+      if (enemies.length === 0) break;
+
+      let minDist = Infinity;
+      for (const e of enemies) {
+        const d = hexDistance(h.col, h.row, e.col, e.row);
+        if (d < minDist) minDist = d;
+      }
+
+      if (aiUnit.rng >= 3) {
+        score -= Math.abs(minDist - 3.5) * 14;
+        const canSeeEnemy = enemies.some(e => hasLineOfSight(h, hexMap.get(`${e.col},${e.row}`)));
+        if (canSeeEnemy) score += 28;
+      } else {
+        score -= minDist * 16;
+        if (minDist <= aiUnit.rng) score += 35;
+      }
+
+      if (isUnitAdjacentToBrazier(aiUnit, h.col, h.row)) {
+        score -= 65;
+      }
+      score += (Math.random() - 0.5) * 4;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = h;
+      }
+    }
+
+    if (bestMove && (bestMove.col !== aiUnit.col || bestMove.row !== aiUnit.row)) {
+      const enteredZoc = isAnchorInEnemyZOC(aiUnit, bestMove.col, bestMove.row);
+      aiUnit.col = bestMove.col;
+      aiUnit.row = bestMove.row;
+      const newCenter = getUnitCenterCoords(aiUnit);
+      aiUnit.targetX = newCenter.x;
+      aiUnit.targetY = newCenter.y;
+      aiUnit.hasMoved = true;
+      logEvent(`<span class="text-sky-300">${aiUnit.name}</span> advanced to (${bestMove.col}, ${bestMove.row})${enteredZoc ? ' <span class="text-purple-300">[ZOC]</span>' : ''}.`);
+      refreshOverlaysAndUI();
+    }
+
+    aiTurnTimer = setTimeout(() => {
+      if (matchCompleted || aiUnit.hp <= 0 || activeUnitId !== aiUnit.id) return;
+
+      if (aiUnit.abilityCd === 0) {
+        actionMode = 'ability';
+        const abTargets = Array.from(computeTargetableHexes(aiUnit)).map(k => hexMap.get(k)).filter(Boolean);
+        if (abTargets.length > 0) {
+          let chosenTarget = abTargets[0];
+          if (aiUnit.ability.id === 'fireball') {
+            let bestAoE = -999;
+            for (const cand of abTargets) {
+              const blast = [cand, ...getNeighbors(cand.col, cand.row)];
+              let aoeScore = 0;
+              for (const bh of blast) {
+                const occ = findLivingUnitAt(bh.col, bh.row);
+                if (occ && occ.team === 'west') aoeScore += 30;
+                if (occ && occ.team === 'east') aoeScore -= 40;
+              }
+              if (aoeScore > bestAoE) {
+                bestAoE = aoeScore;
+                chosenTarget = cand;
+              }
+            }
+            if (bestAoE > 0) {
+              executeAttackOnHex(aiUnit, chosenTarget);
+              if (!matchCompleted) aiTurnTimer = setTimeout(() => endCurrentUnitTurn(), 450);
+              return;
+            }
+          } else {
+            abTargets.sort((a, b) => {
+              const ua = findLivingUnitAt(a.col, a.row);
+              const ub = findLivingUnitAt(b.col, b.row);
+              return (ua ? ua.hp : 999) - (ub ? ub.hp : 999);
+            });
+            executeAttackOnHex(aiUnit, abTargets[0]);
+            if (!matchCompleted) aiTurnTimer = setTimeout(() => endCurrentUnitTurn(), 450);
+            return;
+          }
+        }
+      }
+
+      actionMode = 'basic';
+      const basicTargets = Array.from(computeTargetableHexes(aiUnit)).map(k => hexMap.get(k)).filter(Boolean);
+      if (basicTargets.length > 0) {
+        basicTargets.sort((a, b) => {
+          const ua = findLivingUnitAt(a.col, a.row);
+          const ub = findLivingUnitAt(b.col, b.row);
+          return (ua ? ua.hp : 999) - (ub ? ub.hp : 999);
+        });
+        executeAttackOnHex(aiUnit, basicTargets[0]);
+      }
+
+      if (!matchCompleted) {
+        aiTurnTimer = setTimeout(() => endCurrentUnitTurn(), 450);
+      }
+    }, 450);
+  }
+
+  // --- 17. TURN CYCLE, INITIATIVE & UI UPDATES ---
+  function buildTurnOrder() {
+    turnOrder = units
+      .filter(u => u.hp > 0)
+      .sort((a, b) => b.spd - a.spd || (a.team === 'west' ? -1 : 1))
+      .map(u => u.id);
+  }
+
+  function startUnitTurn(unit) {
+    if (!unit || unit.hp <= 0) return;
+    if (aiTurnTimer) {
+      clearTimeout(aiTurnTimer);
+      aiTurnTimer = null;
+    }
+
+    activeUnitId = unit.id;
+    inspectedUnitId = unit.id;
+    unit.hasMoved = false;
+    unit.hasActed = false;
+    actionMode = 'basic';
+    splashPreviewKeys.clear();
+
+    if (unit.abilityCd > 0) {
+      unit.abilityCd = Math.max(0, unit.abilityCd - 1);
+    }
+
+    refreshOverlaysAndUI();
+
+    if (unit.team === 'east' && eastAiEnabled && !matchCompleted) {
+      aiTurnTimer = setTimeout(() => runEastAiTurn(unit), 420);
+    }
+  }
+
+  function endCurrentUnitTurn() {
+    if (matchCompleted) return;
+    const current = units.find(u => u.id === activeUnitId);
+    if (current && current.hp > 0) {
+      if (isUnitAdjacentToBrazier(current)) {
+        applyDamageToUnit(current, 10, '#fb923c', 'BURN! ');
+        logEvent(`<span class="text-orange-300">🔥 ${current.name}</span> ended their turn beside a Fire Brazier and took <strong class="text-orange-400">10 Burn DMG</strong>!`);
+      }
+      if (current.pinnedPenalty > 0) {
+        current.pinnedPenalty = 0;
+      }
+    }
+
+    if (checkVictoryCondition()) return;
+
+    let attempts = 0;
+    while (attempts <= turnOrder.length) {
+      activeTurnIndex++;
+      if (activeTurnIndex >= turnOrder.length) {
+        roundNumber++;
+        const rb = document.getElementById('roundBadge');
+        if (rb) rb.textContent = `ROUND ${roundNumber}`;
+        logEvent(`<span class="text-amber-300 font-bold">— ROUND ${roundNumber} BEGINS —</span>`);
+        buildTurnOrder();
+        activeTurnIndex = 0;
+      }
+
+      const nextId = turnOrder[activeTurnIndex];
+      const nextUnit = units.find(u => u.id === nextId && u.hp > 0);
+      if (nextUnit) {
+        startUnitTurn(nextUnit);
+        return;
+      }
+      attempts++;
+    }
+  }
+
+  function refreshOverlaysAndUI() {
+    const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    const isAiTurn = activeUnit && activeUnit.team === 'east' && eastAiEnabled;
+
+    if (activeUnit && !isAiTurn) {
+      reachableHexKeys = computeReachableHexes(activeUnit);
+      targetableHexKeys = computeTargetableHexes(activeUnit);
+    } else {
+      reachableHexKeys.clear();
+      targetableHexKeys.clear();
+    }
+
+    const btnBasic = document.getElementById('btnBasicAttack');
+    const btnAbility = document.getElementById('btnSignatureAbility');
+    const btnEnd = document.getElementById('btnEndTurn');
+    const phaseEl = document.getElementById('turnPhaseStatus');
+
+    if (!activeUnit || matchCompleted) {
+      if (btnBasic) btnBasic.disabled = true;
+      if (btnAbility) btnAbility.disabled = true;
+      if (btnEnd) btnEnd.disabled = true;
+      if (phaseEl) phaseEl.textContent = 'Match Complete';
+    } else if (isAiTurn) {
+      if (btnBasic) btnBasic.disabled = true;
+      if (btnAbility) btnAbility.disabled = true;
+      if (btnEnd) btnEnd.disabled = true;
+      if (phaseEl) phaseEl.textContent = `🤖 ${activeUnit.name} thinking...`;
+    } else {
+      const effMov = Math.max(0, activeUnit.mov - (activeUnit.pinnedPenalty || 0));
+      if (phaseEl) phaseEl.textContent = `${activeUnit.name}: ${activeUnit.hasMoved ? 'Moved' : `Move (${effMov})`} • ${activeUnit.hasActed ? 'Acted' : 'Action Ready'}`;
+      if (btnEnd) btnEnd.disabled = false;
+
+      if (btnBasic) {
+        btnBasic.disabled = activeUnit.hasActed;
+        btnBasic.classList.toggle('active', actionMode === 'basic' && !activeUnit.hasActed);
+      }
+      const dmgBadge = document.getElementById('basicDmgTypeBadge');
+      if (dmgBadge) dmgBadge.textContent = activeUnit.damageType === 'magical' ? 'MAGIC' : 'PHYS';
+      const basicDesc = document.getElementById('basicAttackDesc');
+      if (basicDesc) basicDesc.textContent = `RNG ${activeUnit.rng} • ${activeUnit.atk} Base ATK`;
+
+      const abName = document.getElementById('abilityBtnName');
+      if (abName) abName.textContent = `✨ ${activeUnit.ability.name}`;
+      const abDesc = document.getElementById('abilityBtnDesc');
+      if (abDesc) abDesc.textContent = activeUnit.ability.shortDesc;
+
+      const cdBadge = document.getElementById('abilityCdBadge');
+      if (btnAbility && cdBadge) {
+        if (activeUnit.abilityCd > 0) {
+          cdBadge.textContent = `CD: ${activeUnit.abilityCd}T`;
+          cdBadge.className = 'text-[10px] px-1.5 py-0.2 rounded bg-stone-800 text-stone-400 border border-stone-700';
+          btnAbility.disabled = true;
+          btnAbility.classList.remove('active');
+        } else if (activeUnit.hasActed) {
+          cdBadge.textContent = 'USED';
+          btnAbility.disabled = true;
+          btnAbility.classList.remove('active');
+        } else {
+          cdBadge.textContent = 'READY';
+          cdBadge.className = 'text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-500/50';
+          btnAbility.disabled = false;
+          btnAbility.classList.toggle('active', actionMode === 'ability');
+        }
+      }
+    }
+
+    updateInspectorCard();
+  }
+
+  function updateInspectorCard() {
+    let unit = null;
+    if (hoveredHex) {
+      unit = findLivingUnitAt(hoveredHex.col, hoveredHex.row);
+    }
+    if (!unit && inspectedUnitId) {
+      unit = units.find(u => u.id === inspectedUnitId && u.hp > 0);
+    }
+    if (!unit) {
+      unit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    }
+    if (!unit) return;
+
+    renderAnimatedInspectorPortrait(performance.now());
+
+    const teamBadge = document.getElementById('inspTeamBadge');
+    if (teamBadge) {
+      if (unit.team === 'west') {
+        teamBadge.textContent = 'WEST';
+        teamBadge.className = 'px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-rose-950 text-rose-300 border border-rose-500/40';
+      } else {
+        teamBadge.textContent = 'EAST';
+        teamBadge.className = 'px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-sky-950 text-sky-300 border border-sky-500/40';
+      }
+    }
+
+    const nameEl = document.getElementById('inspName');
+    if (nameEl) nameEl.textContent = `${unit.name} (Lv.${unit.level || 1})`;
+    const subEl = document.getElementById('inspSubtitle');
+    if (subEl) subEl.textContent = `${unit.className} • ${unit.role}`;
+
+    const hpEl = document.getElementById('inspHpText');
+    if (hpEl) {
+      hpEl.textContent = `HP: ${unit.hp} / ${unit.maxHp}`;
+      hpEl.className = unit.hp / unit.maxHp > 0.4 ? 'text-xs font-bold text-emerald-400' : 'text-xs font-bold text-rose-400';
+    }
+
+    const tagsEl = document.getElementById('inspStatusTags');
+    if (tagsEl) {
+      tagsEl.innerHTML = '';
+      if (unit.id === activeUnitId) {
+        tagsEl.innerHTML += `<span class="px-1.5 py-0.2 text-[10px] rounded bg-amber-900/80 text-amber-200 border border-amber-500/40">ACTIVE</span>`;
+      }
+      if (unit.pinnedPenalty > 0) {
+        tagsEl.innerHTML += `<span class="px-1.5 py-0.2 text-[10px] rounded bg-sky-950 text-sky-300 border border-sky-500/40">PINNED (-2 MOV)</span>`;
+      }
+      if (isUnitAdjacentToBrazier(unit)) {
+        tagsEl.innerHTML += `<span class="px-1.5 py-0.2 text-[10px] rounded bg-orange-950 text-orange-300 border border-orange-500/50">🔥 NEAR BRAZIER</span>`;
+      }
+    }
+
+    const effMov = Math.max(0, unit.mov - (unit.pinnedPenalty || 0));
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('statAtk', unit.atk);
+    setTxt('statDef', unit.def);
+    setTxt('statRes', `${Math.round(unit.res * 100)}%`);
+    setTxt('statSpd', unit.spd);
+    setTxt('statMov', unit.pinnedPenalty ? `${effMov} (${unit.mov})` : unit.mov);
+    setTxt('statRng', unit.rng);
+    setTxt('statCrit', `${Math.round(unit.crit * 100)}%`);
+    setTxt('statZoc', unit.zoc ? 'YES' : 'NO');
+
+    const traitBox = document.getElementById('inspTraitBox');
+    if (traitBox) {
+      traitBox.innerHTML = `<span class="text-amber-300 font-semibold">Signature:</span> ${unit.traitSummary}`;
+    }
+  }
+
+  // --- 18. VICTORY CHECK, REWARDS & HALL OF FAME ---
+  function checkVictoryCondition() {
+    const westAlive = units.filter(u => u.team === 'west' && u.hp > 0);
+    const eastAlive = units.filter(u => u.team === 'east' && u.hp > 0);
+    const badge = document.getElementById('aliveCountBadge');
+    if (badge) badge.textContent = `${westAlive.length}v${eastAlive.length}`;
+
+    if (westAlive.length > 0 && eastAlive.length > 0) return false;
+    if (matchCompleted) return true;
+
+    matchCompleted = true;
+    if (aiTurnTimer) {
+      clearTimeout(aiTurnTimer);
+      aiTurnTimer = null;
+    }
+
+    const westWon = westAlive.length > 0;
+    logEvent(`<span class="text-yellow-300 font-bold">🏆 ${westWon ? 'WEST (CRIMSON)' : 'EAST (DENIZENS)'} CLAIMS VICTORY IN SCARDENZAR!</span>`);
+
+    let earnedGold = 0;
+    if (westWon && currentPlayerEmail) {
+      earnedGold = 25 + westAlive.length * 5;
+      playerGoldShillings += earnedGold;
+    }
+
+    for (const u of units.filter(u => u.team === 'west')) {
+      if (!u.rosterUid) continue;
+      const member = playerStableRoster.find(m => m.uid === u.rosterUid);
+      if (!member) continue;
+      const dmg = unitDamageDealt[u.id] || 0;
+      const kills = unitKills[u.id] || 0;
+      const survived = u.hp > 0;
+      const xpGain = Math.round(dmg * 0.5) + kills * 35 + (survived ? 25 : 0) + (westWon ? 50 : 10);
+      member.xp += xpGain;
+      if (westWon) member.wins += 1;
+      else member.losses += 1;
+      if (!survived && currentPlayerEmail) {
+        member.dead = true;
+        member.activeInSquad = false;
+      }
+    }
+    savePlayerStable(true);
+
+    let mvpUnit = units[0];
+    let bestDmg = -1;
+    for (const u of units) {
+      const d = unitDamageDealt[u.id] || 0;
+      if (d > bestDmg) {
+        bestDmg = d;
+        mvpUnit = u;
+      }
+    }
+
+    const titleEl = document.getElementById('victoryTitle');
+    const subEl = document.getElementById('victorySubtitle');
+    if (titleEl) titleEl.textContent = westWon ? 'VICTORY IN SCARDENZAR!' : 'DEFEAT IN THE PIT!';
+    if (subEl) {
+      subEl.textContent = westWon && currentPlayerEmail
+        ? `Earned +🪙 ${earnedGold} Gold Shillings! Treasury: 🪙 ${playerGoldShillings}`
+        : (westWon ? 'Sign in via 🛡️ Stable to earn Gold Shillings for victories!' : 'Fallen gladiators can be resurrected in your 🛡️ Stable.');
+    }
+
+    const rEl = document.getElementById('vicRounds');
+    const sEl = document.getElementById('vicSurvivors');
+    const dEl = document.getElementById('vicTotalDmg');
+    if (rEl) rEl.textContent = roundNumber;
+    if (sEl) sEl.textContent = westWon ? westAlive.length : eastAlive.length;
+    if (dEl) dEl.textContent = matchTotalDamage;
+
+    const mvpNameEl = document.getElementById('vicMvpName');
+    if (mvpNameEl && mvpUnit) mvpNameEl.textContent = `${mvpUnit.name} (${bestDmg} DMG)`;
+    const mvpCanvas = document.getElementById('vicMvpCanvas');
+    if (mvpCanvas && mvpUnit) {
+      const mCtx = mvpCanvas.getContext('2d');
+      mCtx.clearRect(0, 0, 64, 64);
+      const sp = getPortraitSprite(mvpUnit.team, mvpUnit.archKey);
+      if (sp) mCtx.drawImage(sp, 0, 0, 64, 64);
+    }
+
+    const recBtn = document.getElementById('btnRecordVictory');
+    if (recBtn) {
+      recBtn.disabled = false;
+      recBtn.textContent = 'Record Victory';
+    }
+    const statusMsg = document.getElementById('recordStatusMsg');
+    if (statusMsg) statusMsg.textContent = '';
+
+    const overlay = document.getElementById('victoryOverlay');
+    if (overlay) overlay.classList.remove('hidden');
+    return true;
+  }
+
+  async function submitBattleRecord() {
+    if (matchRecordSubmitted) return;
+    matchRecordSubmitted = true;
+
+    const input = document.getElementById('championNameInput');
+    const statusMsg = document.getElementById('recordStatusMsg');
+    const btn = document.getElementById('btnRecordVictory');
+    const championName = (input && input.value.trim()) || 'Anonymous Gladiator';
+
+    try { localStorage.setItem(LOCAL_CHAMPION_KEY, championName); } catch (e) {}
+
+    const westAlive = units.filter(u => u.team === 'west' && u.hp > 0);
+    const eastAlive = units.filter(u => u.team === 'east' && u.hp > 0);
+    const winner = westAlive.length > 0 ? 'WEST' : 'EAST';
+
+    let mvpUnit = units[0];
+    let bestDmg = -1;
+    for (const u of units) {
+      const d = unitDamageDealt[u.id] || 0;
+      if (d > bestDmg) { bestDmg = d; mvpUnit = u; }
+    }
+
+    const record = {
+      matchId: currentMatchId || `match_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+      timestamp: new Date().toISOString(),
+      champion: championName,
+      winner,
+      rounds: roundNumber,
+      survivors: winner === 'WEST' ? westAlive.length : eastAlive.length,
+      totalDamage: matchTotalDamage,
+      mvp: `${mvpUnit ? mvpUnit.name : 'Gladiator'} (${bestDmg} DMG)`
+    };
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+    }
+
+    try {
+      const existing = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]');
+      if (!existing.some(r => r.matchId === record.matchId)) {
+        existing.unshift(record);
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(existing.slice(0, 100)));
+      }
+    } catch (e) {}
+
+    try {
+      if (SCARDENZAR_API_URL) {
+        const res = await fetch(SCARDENZAR_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'recordBattle', ...record })
+        });
+        if (res.ok) {
+          if (statusMsg) statusMsg.textContent = `✓ Recorded in Shared Hall of Fame for ${championName}!`;
+          if (btn) btn.textContent = 'Recorded ✓';
+          return;
+        }
+      } else {
+        const blobUrl = await getOrCreateFallbackBlobUrl(FALLBACK_HOF_BLOB_KEY, []);
+        if (blobUrl) {
+          let list = [];
+          const getRes = await fetch(blobUrl);
+          if (getRes.ok) {
+            const parsed = await getRes.json();
+            if (Array.isArray(parsed)) list = parsed;
+          }
+          if (!list.some(r => r.matchId === record.matchId)) {
+            list.unshift(record);
+          }
+          const putRes = await fetch(blobUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(list.slice(0, 150))
+          });
+          if (putRes.ok) {
+            if (statusMsg) statusMsg.textContent = `✓ Recorded in Cloud Hall of Fame for ${championName}!`;
+            if (btn) btn.textContent = 'Recorded ✓';
+            return;
+          }
+        }
+      }
+      if (statusMsg) statusMsg.textContent = `✓ Saved locally for ${championName}.`;
+      if (btn) btn.textContent = 'Saved ✓';
+    } catch (err) {
+      if (statusMsg) statusMsg.textContent = `✓ Saved locally (cloud offline).`;
+      if (btn) btn.textContent = 'Saved ✓';
+    }
+  }
+
+  async function refreshHallOfFameModal() {
+    const bodyEl = document.getElementById('hofBattlesBody');
+    const champsEl = document.getElementById('hofChampionsList');
+    let battles = [];
+    let totalBattles = 0;
+    let westWins = 0;
+    let eastWins = 0;
+
+    try {
+      if (SCARDENZAR_API_URL) {
+        const res = await fetch(`${SCARDENZAR_API_URL}?action=getHallOfFame`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.recentBattles)) {
+            battles = data.recentBattles;
+            totalBattles = Number(data.totalBattles) || battles.length;
+            westWins = Number(data.westWins) || 0;
+            eastWins = Number(data.eastWins) || 0;
+          }
+        }
+      } else {
+        const blobUrl = await getOrCreateFallbackBlobUrl(FALLBACK_HOF_BLOB_KEY, []);
+        if (blobUrl) {
+          const res = await fetch(blobUrl);
+          if (res.ok) {
+            const parsed = await res.json();
+            if (Array.isArray(parsed)) {
+              battles = parsed;
+              totalBattles = parsed.length;
+              westWins = parsed.filter(b => b.winner === 'WEST').length;
+              eastWins = parsed.filter(b => b.winner === 'EAST').length;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Hall of Fame fetch error, using local records:', err);
+    }
+
+    try {
+      const localBattles = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]');
+      const seenIds = new Set(battles.map(b => b.matchId).filter(Boolean));
+      const isDuplicateSignature = (lb) => battles.some(cb => {
+        if (lb.matchId && cb.matchId && lb.matchId === cb.matchId) return true;
+        const sameChamp = String(cb.champion || '').trim() === String(lb.champion || '').trim();
+        const sameWinner = String(cb.winner || '') === String(lb.winner || '');
+        const sameDmg = Number(cb.totalDamage || 0) === Number(lb.totalDamage || 0);
+        const sameRounds = Number(cb.rounds || 0) === Number(lb.rounds || 0);
+        const tA = new Date(cb.timestamp || 0).getTime();
+        const tB = new Date(lb.timestamp || 0).getTime();
+        const closeInTime = !isNaN(tA) && !isNaN(tB) && Math.abs(tA - tB) < 60000;
+        return sameChamp && sameWinner && sameDmg && sameRounds && closeInTime;
+      });
+
+      for (const lb of localBattles) {
+        if (lb.matchId && seenIds.has(lb.matchId)) continue;
+        if (isDuplicateSignature(lb)) continue;
+        battles.push(lb);
+      }
+    } catch (e) {}
+
+    if (totalBattles < battles.length) {
+      totalBattles = battles.length;
+      westWins = battles.filter(b => b.winner === 'WEST').length;
+      eastWins = battles.filter(b => b.winner === 'EAST').length;
+    }
+
+    const westPct = totalBattles > 0 ? Math.round((westWins / totalBattles) * 100) : 50;
+    const eastPct = totalBattles > 0 ? 100 - westPct : 50;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('hofWestWins', westWins);
+    setTxt('hofWestPct', `${westPct}%`);
+    setTxt('hofEastWins', eastWins);
+    setTxt('hofEastPct', `${eastPct}%`);
+    setTxt('hofTotalBattles', totalBattles);
+
+    const wBar = document.getElementById('hofWestBar');
+    const eBar = document.getElementById('hofEastBar');
+    if (wBar) wBar.style.width = `${westPct}%`;
+    if (eBar) eBar.style.width = `${eastPct}%`;
+
+    if (champsEl) {
+      const champMap = new Map();
+      for (const b of battles) {
+        const name = String(b.champion || 'Anonymous Gladiator').trim();
+        if (!champMap.has(name)) champMap.set(name, { name, wins: 0, matches: 0, dmg: 0 });
+        const entry = champMap.get(name);
+        entry.matches += 1;
+        if (b.winner === 'WEST') entry.wins += 1;
+        entry.dmg += Number(b.totalDamage) || 0;
+      }
+      const topChamps = Array.from(champMap.values())
+        .sort((a, b) => b.wins - a.wins || b.dmg - a.dmg)
+        .slice(0, 6);
+
+      if (topChamps.length === 0) {
+        champsEl.innerHTML = `<div class="text-stone-400 col-span-3">No recorded champions yet. Win a battle and claim your spot!</div>`;
+      } else {
+        champsEl.innerHTML = topChamps.map((c, idx) => `
+          <div class="bg-stone-950/90 border border-amber-700/40 rounded-lg p-2 flex items-center justify-between">
+            <div class="min-w-0">
+              <div class="font-bold text-amber-200 truncate">#${idx + 1} ${c.name}</div>
+              <div class="text-[11px] text-stone-400">${c.wins}W / ${c.matches - c.wins}L • ${c.dmg} DMG</div>
+            </div>
+            <span class="text-sm">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '⚔️'}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    if (bodyEl) {
+      if (battles.length === 0) {
+        bodyEl.innerHTML = `<tr><td colspan="5" class="py-4 px-3 text-center text-stone-400">No battles logged yet.</td></tr>`;
+      } else {
+        bodyEl.innerHTML = battles.slice(0, 25).map(b => `
+          <tr class="hover:bg-stone-900/60">
+            <td class="py-2 px-3 font-semibold text-amber-100">${b.champion || 'Anonymous'}</td>
+            <td class="py-2 px-3 font-bold ${b.winner === 'WEST' ? 'text-rose-400' : 'text-sky-400'}">${b.winner}</td>
+            <td class="py-2 px-3 text-stone-300">${b.rounds || 1}</td>
+            <td class="py-2 px-3 text-stone-300">${b.totalDamage || 0}</td>
+            <td class="py-2 px-3 text-amber-200/90 truncate max-w-[160px]">${b.mvp || '—'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+  }
+
+  // --- 19. RANDOMIZED LEVEL-SCALED ENCOUNTER & MATCH INITIALIZATION ---
+  function generateRandomDenizenEncounter(avgWestLevel) {
+    const denizenPool = [
+      { archKey: 'direwolf',  names: ['Greyfang', 'Shadowpelt', 'Mirehound', 'Bloodmaw'] },
+      { archKey: 'hellhound', names: ['Cinderjaw', 'Brimstone', 'Pyrehound', 'Ashenfang'] },
+      { archKey: 'ogre',      names: ['Grum Bonecrusher', 'Korg Skullsplitter', 'Thog Pit-Ogre'] },
+      { archKey: 'cultist',   names: ['Vespera Hex', 'Malakor Dusk', 'Acolyte Moros'] },
+      { archKey: 'kobold',    names: ['Skritch', 'Sniv', 'Yip-Yip', 'Flicker-Sling'] },
+      { archKey: 'goblin',    names: ['Gribnak', 'Zogstab', 'Razzik', 'Snikrot'] },
+      { archKey: 'skeleton',  names: ['Rattlebones', 'Crypt Guard', 'Ash-Walker', 'Hollow Knight'] },
+      { archKey: 'bandit',    names: ['Vane Deadeye', 'Red-Cloak', 'Garrick Crossbow', 'Black-Jack'] },
+      { archKey: 'orc',       names: ['Grommash', 'Ugluk', 'Krushnak', 'Azog Cleaver'] },
+      { archKey: 'lizardman', names: ['Ssskar', 'Krox-Scale', 'Varanus', 'Bog-Tail'] }
+    ];
+
+    const eastSlots = [
+      { col: 15, row: 2 },
+      { col: 15, row: 3 },
+      { col: 15, row: 4 },
+      { col: 15, row: 5 }
+    ];
+
+    const spawned = [];
+    const spawnGiant = Math.random() < 0.30;
+
+    if (spawnGiant) {
+      const giantArch = ARCHETYPES.hillgiant;
+      const lvl = Math.max(1, avgWestLevel);
+      const pos = getUnitCenterCoords({ hexSize: 3 }, 15, 3);
+      spawned.push({
+        ...giantArch,
+        id: 'e_giant_0',
+        team: 'east',
+        name: 'Gorgonath the Hill Giant',
+        archKey: 'hillgiant',
+        level: lvl,
+        col: 15,
+        row: 3,
+        maxHp: giantArch.maxHp + (lvl - 1) * 14,
+        hp: giantArch.maxHp + (lvl - 1) * 14,
+        atk: giantArch.atk + (lvl - 1) * 2,
+        def: giantArch.def + Math.floor((lvl - 1) * 0.7),
+        abilityCd: 0,
+        pinnedPenalty: 0,
+        hasMoved: false,
+        hasActed: false,
+        renderX: pos.x,
+        renderY: pos.y,
+        targetX: pos.x,
+        targetY: pos.y
+      });
+
+      const minionSlots = [{ col: 15, row: 1 }, { col: 15, row: 5 }];
+      minionSlots.forEach((slot, idx) => {
+        const pick = denizenPool[Math.floor(Math.random() * denizenPool.length)];
+        const arch = ARCHETYPES[pick.archKey];
+        const lvlM = Math.max(1, avgWestLevel);
+        const mPos = hexCenter(slot.col, slot.row);
+        spawned.push({
+          ...arch,
+          id: `e_denizen_${idx + 1}`,
+          team: 'east',
+          name: pick.names[Math.floor(Math.random() * pick.names.length)],
+          archKey: pick.archKey,
+          level: lvlM,
+          col: slot.col,
+          row: slot.row,
+          maxHp: arch.maxHp + (lvlM - 1) * 8,
+          hp: arch.maxHp + (lvlM - 1) * 8,
+          atk: arch.atk + (lvlM - 1) * 2,
+          def: arch.def + Math.floor((lvlM - 1) * 0.5),
+          abilityCd: 0,
+          pinnedPenalty: 0,
+          hasMoved: false,
+          hasActed: false,
+          renderX: mPos.x,
+          renderY: mPos.y,
+          targetX: mPos.x,
+          targetY: mPos.y
+        });
+      });
+    } else {
+      eastSlots.forEach((slot, idx) => {
+        const pick = denizenPool[Math.floor(Math.random() * denizenPool.length)];
+        const arch = ARCHETYPES[pick.archKey];
+        const lvl = Math.max(1, avgWestLevel);
+        const pos = hexCenter(slot.col, slot.row);
+        spawned.push({
+          ...arch,
+          id: `e_denizen_${idx}`,
+          team: 'east',
+          name: pick.names[Math.floor(Math.random() * pick.names.length)],
+          archKey: pick.archKey,
+          level: lvl,
+          col: slot.col,
+          row: slot.row,
+          maxHp: arch.maxHp + (lvl - 1) * 8,
+          hp: arch.maxHp + (lvl - 1) * 8,
+          atk: arch.atk + (lvl - 1) * 2,
+          def: arch.def + Math.floor((lvl - 1) * 0.5),
+          abilityCd: 0,
+          pinnedPenalty: 0,
+          hasMoved: false,
+          hasActed: false,
+          renderX: pos.x,
+          renderY: pos.y,
+          targetX: pos.x,
+          targetY: pos.y
+        });
+      });
+    }
+
+    return spawned;
+  }
+
+  function initMatch() {
+    if (aiTurnTimer) {
+      clearTimeout(aiTurnTimer);
+      aiTurnTimer = null;
+    }
+
+    roundNumber = 1;
+    matchCompleted = false;
+    matchRecordSubmitted = false;
+    currentMatchId = `match_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    matchTotalDamage = 0;
+    unitDamageDealt = {};
+    unitKills = {};
+    floatingTexts = [];
+    hitFlashes = [];
+    projectiles = [];
+
+    const overlay = document.getElementById('victoryOverlay');
+    if (overlay) overlay.classList.add('hidden');
+    const rb = document.getElementById('roundBadge');
+    if (rb) rb.textContent = 'ROUND 1';
+    const logEl = document.getElementById('combatLog');
+    if (logEl) logEl.innerHTML = '';
+
+    let activeSquad = playerStableRoster.filter(m => m.activeInSquad && !m.dead).slice(0, 4);
+    if (activeSquad.length === 0) {
+      const living = playerStableRoster.filter(m => !m.dead).slice(0, 4);
+      if (living.length > 0) {
+        living.forEach(m => { m.activeInSquad = true; });
+        activeSquad = living;
+      } else {
+        const fresh = createRandomWestStable();
+        playerStableRoster.push(...fresh);
+        activeSquad = fresh;
+      }
+    }
+
+    const westSlots = [
+      { col: 1, row: 2 },
+      { col: 1, row: 3 },
+      { col: 1, row: 4 },
+      { col: 1, row: 5 }
+    ];
+
+    const westUnits = activeSquad.map((member, idx) => {
+      const arch = ARCHETYPES[member.archKey] || ARCHETYPES.vanguard;
+      const slot = westSlots[idx] || westSlots[0];
+      const lvl = getCharacterLevel(member.xp);
+      const pos = hexCenter(slot.col, slot.row);
+
+      const maxHp = arch.maxHp + (lvl - 1) * 8 + (member.bonusHp || 0);
+      const atk = arch.atk + (lvl - 1) * 2 + (member.bonusAtk || 0);
+      const def = arch.def + (lvl - 1) * 1 + (member.bonusDef || 0);
+      const spd = arch.spd + (member.bonusSpd || 0);
+      const crit = Math.min(0.75, arch.crit + (member.bonusCrit || 0));
+
+      return {
+        ...arch,
+        id: `w_unit_${idx}`,
+        rosterUid: member.uid,
+        team: 'west',
+        name: member.name,
+        archKey: member.archKey,
+        level: lvl,
+        col: slot.col,
+        row: slot.row,
+        maxHp,
+        hp: maxHp,
+        atk,
+        def,
+        spd,
+        crit,
+        abilityCd: 0,
+        pinnedPenalty: 0,
+        hasMoved: false,
+        hasActed: false,
+        renderX: pos.x,
+        renderY: pos.y,
+        targetX: pos.x,
+        targetY: pos.y
+      };
+    });
+
+    const avgWestLevel = Math.max(1, Math.round(westUnits.reduce((s, u) => s + (u.level || 1), 0) / westUnits.length));
+    const eastUnits = generateRandomDenizenEncounter(avgWestLevel);
+
+    units = [...westUnits, ...eastUnits];
+
+    buildTurnOrder();
+    activeTurnIndex = 0;
+    logEvent(`<span class="text-amber-300 font-bold">Welcome to The Grand Pit of Scardenzar!</span> Facing Lv.${avgWestLevel} Arena Denizens.`);
+
+    const firstUnit = units.find(u => u.id === turnOrder[0]);
+    if (firstUnit) startUnitTurn(firstUnit);
+    checkVictoryCondition();
+  }
+
+  // --- 20. TOKEN RENDERING & MAIN ANIMATION LOOP ---
+  function drawUnitToken(ctx, unit, time) {
+    if (unit.hp <= 0) return;
+
+    unit.renderX += (unit.targetX - unit.renderX) * 0.22;
+    unit.renderY += (unit.targetY - unit.renderY) * 0.22;
+
+    const x = unit.renderX;
+    const y = unit.renderY;
+    const isGiant = (unit.hexSize || 1) === 3;
+    const tokenRadius = isGiant ? 48 : 31;
+    const isActive = unit.id === activeUnitId;
+    const isInspected = unit.id === inspectedUnitId;
+
+    ctx.save();
+
+    if (isActive) {
+      const pulseR = tokenRadius + 4.5 + Math.sin(time * 0.008) * 2;
+      ctx.beginPath();
+      ctx.arc(x, y, pulseR, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    } else if (isInspected) {
+      ctx.beginPath();
+      ctx.arc(x, y, tokenRadius + 3.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(x + 2, y + 4.5, tokenRadius - 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    ctx.fill();
+
+    const sprite = getPortraitSprite(unit.team, unit.archKey);
+    if (sprite) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, tokenRadius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(sprite, x - tokenRadius, y - tokenRadius, tokenRadius * 2, tokenRadius * 2);
+      ctx.restore();
+    }
+
+    const flash = hitFlashes.find(f => f.unitId === unit.id);
+    if (flash) {
+      ctx.beginPath();
+      ctx.arc(x, y, tokenRadius - 1, 0, Math.PI * 2);
+      ctx.fillStyle = flash.color.replace(/[\d.]+\)$/, `${flash.alpha})`);
+      ctx.fill();
+    }
+
+    if (unit.zoc) {
+      const bx = x - tokenRadius * 0.68;
+      const by = y - tokenRadius * 0.65;
+      ctx.beginPath();
+      ctx.arc(bx, by, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fill();
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.font = 'bold 8.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Z', bx, by + 0.5);
+    }
+
+    const barW = isGiant ? 72 : 48;
+    const barH = 5.5;
+    const barX = x - barW / 2;
+    const barY = y + tokenRadius - 4;
+
+    ctx.fillStyle = 'rgba(12, 10, 9, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(barX - 1, barY - 1, barW + 2, barH + 2, 2.5);
+    ctx.fill();
+
+    const hpPct = Math.max(0, unit.hp / unit.maxHp);
+    ctx.fillStyle = unit.team === 'west' ? '#f87171' : '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW * hpPct, barH, 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function render(time) {
+    ctx.drawImage(bgCanvas, 0, 0);
+
+    for (const hex of hexList) {
+      renderHexTile(ctx, hex, time);
+    }
+
+    const sortedUnits = [...units].filter(u => u.hp > 0).sort((a, b) => a.renderY - b.renderY);
+    for (const unit of sortedUnits) {
+      drawUnitToken(ctx, unit, time);
+    }
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.progress += 0.14;
+      const px = p.x1 + (p.x2 - p.x1) * Math.min(1, p.progress);
+      const py = p.y1 + (p.y2 - p.y1) * Math.min(1, p.progress);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.restore();
+
+      if (p.progress >= 1) projectiles.splice(i, 1);
+    }
+
+    for (let i = hitFlashes.length - 1; i >= 0; i--) {
+      hitFlashes[i].alpha -= 0.06;
+      if (hitFlashes[i].alpha <= 0) hitFlashes.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy;
+      ft.alpha -= 0.015;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.font = `800 ${Math.round(14 * ft.scale)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0c0a09';
+      ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
+    renderAnimatedInspectorPortrait(time);
+
+    requestAnimationFrame(render);
+  }
+
+  // --- 21. CANVAS & UI EVENT LISTENERS ---
+  function getCanvasCoords(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (evt.clientX - rect.left) * (WIDTH / rect.width),
+      y: (evt.clientY - rect.top) * (HEIGHT / rect.height)
+    };
+  }
+
+  function findHexAt(x, y) {
+    for (const hex of hexList) {
+      if (pointInHex(x, y, hex)) return hex;
+    }
+    return null;
+  }
+
+  function updateSplashPreview() {
+    splashPreviewKeys.clear();
+    if (!hoveredHex || actionMode !== 'ability') return;
+    const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    if (!activeUnit || activeUnit.abilityCd > 0 || !targetableHexKeys.has(hoveredHex.key)) return;
+
+    if (activeUnit.ability.id === 'fireball') {
+      splashPreviewKeys.add(hoveredHex.key);
+      for (const n of getNeighbors(hoveredHex.col, hoveredHex.row)) {
+        splashPreviewKeys.add(n.key);
+      }
+    } else if (activeUnit.ability.id === 'sweeping_strike') {
+      const aCenter = getUnitCenterCoords(activeUnit);
+      const flanks = getNeighbors(hoveredHex.col, hoveredHex.row)
+        .filter(h => !(h.col === activeUnit.col && h.row === activeUnit.row))
+        .sort((a, b) => Math.hypot(a.x - aCenter.x, a.y - aCenter.y) - Math.hypot(b.x - aCenter.x, b.y - aCenter.y))
+        .slice(0, 2);
+      splashPreviewKeys.add(hoveredHex.key);
+      for (const f of flanks) splashPreviewKeys.add(f.key);
+    }
+  }
+
+  canvas.addEventListener('mousemove', (e) => {
+    const { x, y } = getCanvasCoords(e);
+    hoveredHex = findHexAt(x, y);
+    updateSplashPreview();
+    updateInspectorCard();
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    hoveredHex = null;
+    splashPreviewKeys.clear();
+    updateInspectorCard();
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const { x, y } = getCanvasCoords(e);
+    const clickedHex = findHexAt(x, y);
+    if (!clickedHex) return;
+
+    const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    const clickedUnit = findLivingUnitAt(clickedHex.col, clickedHex.row);
+    const isAiTurn = activeUnit && activeUnit.team === 'east' && eastAiEnabled;
+
+    if (!isAiTurn && !matchCompleted && activeUnit) {
+      if (!activeUnit.hasActed && targetableHexKeys.has(clickedHex.key)) {
+        executeAttackOnHex(activeUnit, clickedHex);
+        splashPreviewKeys.clear();
+        return;
+      }
+
+      if (!activeUnit.hasMoved && reachableHexKeys.has(clickedHex.key) && !clickedUnit) {
+        const enteredZoc = isAnchorInEnemyZOC(activeUnit, clickedHex.col, clickedHex.row);
+        activeUnit.col = clickedHex.col;
+        activeUnit.row = clickedHex.row;
+        const newCenter = getUnitCenterCoords(activeUnit);
+        activeUnit.targetX = newCenter.x;
+        activeUnit.targetY = newCenter.y;
+        activeUnit.hasMoved = true;
+
+        logEvent(
+          `<span class="text-amber-200">${activeUnit.name}</span> moved to (${clickedHex.col}, ${clickedHex.row})${enteredZoc ? ' <span class="text-purple-300">[Halted by Enemy ZOC]</span>' : ''}.`
+        );
+        refreshOverlaysAndUI();
+        return;
+      }
+    }
+
+    if (clickedUnit) {
+      inspectedUnitId = clickedUnit.id;
+      updateInspectorCard();
+    }
+  });
+
+  const bindClick = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+  };
+
+  bindClick('btnBasicAttack', () => {
+    actionMode = 'basic';
+    splashPreviewKeys.clear();
+    refreshOverlaysAndUI();
+  });
+
+  bindClick('btnSignatureAbility', () => {
+    const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    if (!activeUnit || activeUnit.abilityCd > 0 || activeUnit.hasActed) return;
+    if (activeUnit.team === 'east' && eastAiEnabled) return;
+    actionMode = actionMode === 'ability' ? 'basic' : 'ability';
+    splashPreviewKeys.clear();
+    refreshOverlaysAndUI();
+  });
+
+  bindClick('btnEndTurn', () => {
+    const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+    if (activeUnit && activeUnit.team === 'east' && eastAiEnabled) return;
+    endCurrentUnitTurn();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') {
+      e.preventDefault();
+      const activeUnit = units.find(u => u.id === activeUnitId && u.hp > 0);
+      if (activeUnit && activeUnit.team === 'east' && eastAiEnabled) return;
+      endCurrentUnitTurn();
+    }
+  });
+
+  bindClick('btnAiToggle', () => {
+    eastAiEnabled = !eastAiEnabled;
+    const btn = document.getElementById('btnAiToggle');
+    const lbl = document.getElementById('aiModeLabel');
+    if (btn) btn.classList.toggle('active', eastAiEnabled);
+    if (lbl) lbl.textContent = eastAiEnabled ? 'AI Denizens' : '2P Local';
+    refreshOverlaysAndUI();
+  });
+
+  bindClick('btnGridOpacity', () => {
+    opacityModeIndex = (opacityModeIndex + 1) % opacityModes.length;
+    const lbl = document.getElementById('gridOpacityLabel');
+    if (lbl) lbl.textContent = opacityModes[opacityModeIndex].label;
+  });
+
+  bindClick('btnCoords', () => {
+    showCoords = !showCoords;
+    const btn = document.getElementById('btnCoords');
+    const lbl = document.getElementById('coordsLabel');
+    if (btn) btn.classList.toggle('active', showCoords);
+    if (lbl) {
+      lbl.textContent = showCoords ? 'ON' : 'OFF';
+      lbl.className = showCoords ? 'text-amber-300 font-semibold' : 'text-stone-400 font-semibold';
+    }
+  });
+
+  bindClick('btnReset', () => initMatch());
+  bindClick('btnPlayAgain', () => initMatch());
+  bindClick('btnDismissVictory', () => {
+    const overlay = document.getElementById('victoryOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  });
+  bindClick('btnRecordVictory', () => submitBattleRecord());
+
+  // Stable Modal Controls
+  const stableModal = document.getElementById('stableModal');
+  bindClick('btnStable', () => {
+    renderStableModal();
+    if (stableModal) stableModal.classList.remove('hidden');
+  });
+  bindClick('btnCloseStable', () => {
+    if (stableModal) stableModal.classList.add('hidden');
+  });
+  bindClick('btnLoadStable', async () => {
+    const input = document.getElementById('playerEmailInput');
+    await loadPlayerStableForEmail(input ? input.value : '', true);
+  });
+
+  const recruitNewCharacter = async () => {
+    const nameInput = document.getElementById('newCharNameInput');
+    const classSelect = document.getElementById('newCharClassSelect');
+    const rawName = nameInput ? nameInput.value.trim() : '';
+    if (!rawName) return;
+
+    const archKey = classSelect && ARCHETYPES[classSelect.value] ? classSelect.value : 'vanguard';
+    const activeCount = playerStableRoster.filter(c => c.activeInSquad && !c.dead).length;
+    const newMember = normalizeRosterMember({
+      uid: `char_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+      name: rawName,
+      archKey,
+      xp: 0,
+      wins: 0,
+      losses: 0,
+      dead: false,
+      activeInSquad: activeCount < 4
+    });
+
+    playerStableRoster.push(newMember);
+    if (nameInput) nameInput.value = '';
+    await savePlayerStable(true);
+    renderStableModal();
+  };
+
+  bindClick('btnRecruitChar', recruitNewCharacter);
+  const newCharInputEl = document.getElementById('newCharNameInput');
+  if (newCharInputEl) {
+    newCharInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        recruitNewCharacter();
+      }
+    });
+  }
+
+  bindClick('btnDeploySquad', () => {
+    if (stableModal) stableModal.classList.add('hidden');
+    initMatch();
+  });
+
+  // Hall of Fame Modal Controls
+  const hofModal = document.getElementById('hallOfFameModal');
+  bindClick('btnHallOfFame', () => {
+    if (hofModal) hofModal.classList.remove('hidden');
+    refreshHallOfFameModal();
+  });
+  bindClick('btnRefreshHof', () => refreshHallOfFameModal());
+  bindClick('btnCloseHof', () => {
+    if (hofModal) hofModal.classList.add('hidden');
+  });
+
+  // Rules Modal Controls
+  const rulesModal = document.getElementById('rulesModal');
+  bindClick('btnRules', () => {
+    if (rulesModal) rulesModal.classList.remove('hidden');
+  });
+  bindClick('btnCloseRules', () => {
+    if (rulesModal) rulesModal.classList.add('hidden');
+  });
+
+  window.onload = async function () {
+    buildArenaBackground();
+    try {
+      const savedChamp = localStorage.getItem(LOCAL_CHAMPION_KEY);
+      const champInput = document.getElementById('championNameInput');
+      if (savedChamp && champInput) champInput.value = savedChamp;
+
+      const savedEmail = localStorage.getItem(LOCAL_EMAIL_KEY) || '';
+      await loadPlayerStableForEmail(savedEmail, false);
+    } catch (e) {
+      playerStableRoster = createRandomWestStable();
+    }
+    initMatch();
+    requestAnimationFrame(render);
+  };
+})();
+</script>
+</body>
+</html>
